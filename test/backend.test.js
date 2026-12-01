@@ -1,7 +1,6 @@
 const assert=require('assert');
-const B=require('../Code.gs'); const {seed}=require('../Seed.gs'); const E=require('../Engine.gs');
-function memStore(){const m=new Map();return{keys:p=>[...m.keys()].filter(k=>k.startsWith(p||'')),get:k=>m.has(k)?JSON.parse(m.get(k)):null,set:(k,v)=>m.set(k,JSON.stringify(v)),del:k=>m.delete(k)}}
-const st=memStore(); B._setStore(st); seed(); st.set('cfg',{adminPins:['1234']});
+const B=require('../apps-script/Code.gs'); const {seed}=require('../apps-script/Seed.gs'); const E=require('../apps-script/Engine.gs');
+const st=B._memStore(); B._setStore(st); seed(); st.set('cfg',{adminPins:['1234']});
 const AR=(iso,h,m=0)=>Date.parse(iso+'T00:00:00Z')+(h+3)*3600e3+m*60e3;   // hora Argentina
 let now; B._setNow(()=>new Date(now));
 const cfg=B.getCfg();
@@ -80,6 +79,7 @@ now=AR('2026-12-07',12,1); r=B.api({action:'bootstrap'}); assert.strictEqual(r.s
     const x=r3.results.find(y=>y.turno==='DOM_AM'); assert(x.descansa.includes(f)&&!x.descansa.includes(desc)); }
   assert(!B.api({action:'editMatch',turno:'DOM_AM',index:0,from:'Nadie',to:'Ale Chueke',pin:'1234'}).ok);
   assert(B.api({action:'setLogo',logo:'data:image/png;base64,AAAA',pin:'1234'}).logo);
+  assert(!B.api({action:'setLogo',logo:'https://evil.example/x.png',pin:'1234'}).ok,'logo debe ser data-URL');
   // reinicios
   assert(!B.api({action:'resetWeek'}).ok,'solo admin');
   const nm0=B.api({action:'bootstrap',pin:'1234'}).results.find(x=>x.turno==='DOM_AM').matches.length;

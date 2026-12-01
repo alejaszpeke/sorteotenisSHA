@@ -1,0 +1,11 @@
+{
+  "name": "grupo-tenis-sha",
+  "private": true,
+  "description": "Grupo Tenis SHA: inscripción, sorteo y flyers (Google Apps Script)",
+  "scripts": {
+    "build": "node tools/build.js",
+    "build:dev": "node tools/build.js --dev",
+    "test": "node tools/build.js --check && node test/engine.test.js && node test/backend.test.js && node test/robustness.test.js",
+    "e2e": "node tools/build.js --dev && node test/e2e_server.js --dev"
+  }
+}

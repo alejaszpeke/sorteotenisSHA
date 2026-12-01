@@ -16,17 +16,40 @@ var TURNOS, drawWeekend, computeCounters, DEFAULT_CFG, INVITADO, pairsInWindow, 
 if (typeof module !== 'undefined') { var E_ = require('./Engine.gs'); TURNOS = E_.TURNOS; drawWeekend = E_.drawWeekend; computeCounters = E_.computeCounters; DEFAULT_CFG = E_.DEFAULT_CFG; INVITADO = E_.INVITADO; pairsInWindow = E_.pairsInWindow; lowestK = E_.lowestK; _pairKey = E_._pairKey; }
 
 /* ---------- almacenamiento ---------- */
-var Store = null;           // los tests lo reemplazan por un Map en memoria
-function _gasStore() {
-  var props = PropertiesService.getScriptProperties();
-  var data = props.getProperties();   // {clave: json}
+var MAX_VALUE_BYTES = 9000;  // Script Properties: ~9 KB por valor (en bytes UTF-8, no caracteres)
+var MAX_TOTAL_BYTES = 500 * 1024;
+var KEEP_CYCLE_DAYS = 84;    // los ciclos viejos (cycle:*) se borran a las 12 semanas; el historial (hist:*) se conserva
+/** Largo en bytes UTF-8 (las tildes ocupan 2 bytes: "Gastón" = 7). */
+function _utf8Len(s) {
+  var n = 0;
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c < 0x80) n += 1; else if (c < 0x800) n += 2;
+    else if (c >= 0xD800 && c <= 0xDBFF) { n += 4; i++; } else n += 3;
+  }
+  return n;
+}
+/** Envuelve un almacén clave→string con la misma semántica (y límites) que Script Properties. */
+function _wrapStore(data, put, remove) {
   return {
     keys: function (prefix) { return Object.keys(data).filter(function (k) { return k.indexOf(prefix || '') === 0; }); },
-    get: function (k) { return k in data ? JSON.parse(data[k]) : null; },
-    set: function (k, v) { var s = JSON.stringify(v); if (s.length > 9000) throw new Error('Dato demasiado grande: ' + k); props.setProperty(k, s); data[k] = s; },
-    del: function (k) { props.deleteProperty(k); delete data[k]; }
+    get: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? JSON.parse(data[k]) : null; },
+    set: function (k, v) {
+      var s = JSON.stringify(v);
+      if (_utf8Len(s) > MAX_VALUE_BYTES) throw new Error('Dato demasiado grande: ' + k);
+      put(k, s); data[k] = s;
+    },
+    del: function (k) { remove(k); delete data[k]; },
+    bytes: function () { var n = 0; Object.keys(data).forEach(function (k) { n += _utf8Len(k) + _utf8Len(data[k]); }); return n; }
   };
 }
+var Store = null;           // los tests lo reemplazan por _memStore()
+function _gasStore() {
+  var props = PropertiesService.getScriptProperties();
+  return _wrapStore(props.getProperties(), function (k, s) { props.setProperty(k, s); }, function (k) { props.deleteProperty(k); });
+}
+/** Almacén en memoria para tests y servidor local, con los mismos límites que producción. */
+function _memStore() { return _wrapStore({}, function () {}, function () {}); }
 function _S() { return Store || _gasStore(); }
 function _now() { return (typeof NOW_OVERRIDE !== 'undefined' && NOW_OVERRIDE) ? NOW_OVERRIDE() : new Date(); }
 
@@ -90,6 +113,23 @@ function _saveHistory(all) {
   Object.keys(by).forEach(function (k) { S.set(k, by[k]); });
 }
 function _players() { return _S().get('players') || []; }
+
+/* ---------- validaciones ---------- */
+var IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+={0,2}$/;
+/** Foto/logo: solo data-URL de imagen en base64 (nada de URLs externas ni texto arbitrario) y dentro del tamaño. */
+function _validImage(s, max) { s = String(s || ''); return s.length > 0 && s.length <= max && IMG_RE.test(s); }
+/** Fecha ISO real (YYYY-MM-DD). */
+function _validIso(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return false;
+  var p = s.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  return d.getUTCFullYear() === +p[0] && d.getUTCMonth() === +p[1] - 1 && d.getUTCDate() === +p[2];
+}
+/** Borra ciclos (cycle:*) de más de KEEP_CYCLE_DAYS para no llenar los 500 KB. El historial queda intacto. */
+function _pruneCycles(S) {
+  var limit = _addDays(S, -KEEP_CYCLE_DAYS), st = _S(), n = 0;
+  st.keys('cycle:').forEach(function (k) { if (k.slice(6) < limit) { st.del(k); n++; } });
+  return n;
+}
 
 /* ---------- sorteo ---------- */
 function drawCycle(S, rng) {
@@ -187,7 +227,7 @@ function tick() {
   var cfg = getCfg(), now = _now().getTime(), S = currentSaturday(now, cfg);
   if (!S) return 'sin ciclo';
   var c = _loadCycle(S), t = cycleTimes(S, cfg);
-  if (!c.drawn && !c.noAuto && now >= t.closeAt) { drawCycle(S); return 'sorteado ' + S; }
+  if (!c.drawn && !c.noAuto && now >= t.closeAt) { drawCycle(S); _pruneCycles(S); return 'sorteado ' + S; }
   return 'nada para hacer';
 }
 /** Primera vez: carga jugadores e historial y deja el PIN inicial (2026). */
@@ -199,6 +239,8 @@ function _ensureInit() {
   if (!cfg.adminPins || !cfg.adminPins.length) { cfg.adminPins = ['2026']; S.set('cfg', cfg); }
   S.set('init', 1);
 }
+/** Para correr UNA vez desde el editor de Apps Script al crear un proyecto nuevo (p. ej. DEV). Idempotente. */
+function setup() { _ensureInit(); return 'ok: ' + _players().length + ' jugadores, ' + _allHistory().length + ' turnos en historial'; }
 
 /* ---------- API ---------- */
 function _isAdmin(pin) { var p = getCfg().adminPins; return !!pin && p.indexOf(String(pin)) >= 0; }
@@ -212,11 +254,15 @@ function bootstrap(req) {
   var c = _loadCycle(S), S_ = _S();
   var photos = {};
   S_.keys('photo:').forEach(function (k) { photos[k.slice(6)] = S_.get(k); });
+  var admin = _isAdmin(req && req.pin);
+  // Los teléfonos solo los ve un admin: el link es público.
+  var players = _players().map(function (p) { return admin ? p : { name: p.name }; });
   var out = { ok: true, status: _status(c, cfg, nowMs), turnos: c.turnos, regs: c.regs, results: c.results || [], drawn: c.drawn,
-              players: _players(), photos: photos, logo: S_.get('logo') || null, turnoDefs: TURNOS, isAdmin: _isAdmin(req && req.pin) };
+              players: players, photos: photos, logo: S_.get('logo') || null, turnoDefs: TURNOS, isAdmin: admin };
   if (out.isAdmin) {
     out.counters = computeCounters(_allHistory(), _engCfg(cfg));
-    out.cfg = { adminCount: cfg.adminPins.length };
+    out.cfg = { adminCount: cfg.adminPins.length, defaultPin: cfg.adminPins.indexOf('2026') >= 0 };
+    if (S_.bytes) out.storage = { bytes: S_.bytes(), max: MAX_TOTAL_BYTES };
   }
   return out;
 }
@@ -263,15 +309,17 @@ function _api(req) {
       var nm = String(req.name || '').trim().replace(/\s+/g, ' ');
       if (nm.length < 3 || nm.length > 40) return { ok: false, error: 'Nombre inválido' };
       if (nm === INVITADO) return { ok: false, error: 'Nombre reservado' };
-      if (names.indexOf(nm) >= 0) return { ok: false, error: 'Ya existe ese jugador' };
+      if (names.some(function (n) { return n.toLowerCase() === nm.toLowerCase(); })) return { ok: false, error: 'Ya existe ese jugador' };
+      // Validar la foto ANTES de crear el jugador (si no, queda creado a medias con un error).
+      if (req.photo && !_validImage(req.photo, 8000)) return { ok: false, error: 'Foto inválida o muy pesada' };
       players.push({ name: nm, phone: String(req.phone || '').slice(0, 30) }); store.set('players', players);
-      if (req.photo) { if (String(req.photo).length > 8000) return { ok: false, error: 'Foto muy pesada' }; store.set('photo:' + nm, req.photo); }
+      if (req.photo) store.set('photo:' + nm, req.photo);
       return bootstrap(req);
     }
     case 'setPhoto': {
       var pn = String(req.name || '');
       if (names.indexOf(pn) < 0) return { ok: false, error: 'Jugador desconocido' };
-      if (!req.photo || String(req.photo).length > 8000) return { ok: false, error: 'Foto inválida o muy pesada' };
+      if (!_validImage(req.photo, 8000)) return { ok: false, error: 'Foto inválida o muy pesada' };
       store.set('photo:' + pn, req.photo);
       return bootstrap(req);
     }
@@ -283,7 +331,11 @@ function _api(req) {
       if (!TURNOS[req.turno]) return { ok: false, error: 'Turno inválido' };
       c.turnos[req.turno] = c.turnos[req.turno] || {};
       c.turnos[req.turno].enabled = !!req.enabled;
-      if (req.turno === 'LUN' && req.date) c.turnos.LUN.date = req.date;
+      if (req.turno === 'LUN' && req.date) {
+        // Día extra: fecha real, dentro de la semana del ciclo (lunes previo .. lunes siguiente).
+        if (!_validIso(req.date) || req.date < _addDays(S, -5) || req.date > _addDays(S, 2)) return { ok: false, error: 'Fecha inválida para el día extra' };
+        c.turnos.LUN.date = req.date;
+      }
       _saveCycle(c); return bootstrap(req);
     }
     case 'removePlayer': {
@@ -325,7 +377,7 @@ function _api(req) {
       editMatch(c, req.turno, +req.index, String(req.from || ''), to); return bootstrap(req);
     }
     case 'setLogo': {
-      if (!req.logo || String(req.logo).length > 8800) return { ok: false, error: 'Logo inválido o muy pesado' };
+      if (!_validImage(req.logo, 8800)) return { ok: false, error: 'Logo inválido o muy pesado' };
       store.set('logo', req.logo); return bootstrap(req);
     }
     case 'addAdmin': {
@@ -333,6 +385,15 @@ function _api(req) {
       if (!/^\d{4,8}$/.test(pin)) return { ok: false, error: 'El PIN debe tener 4 a 8 números' };
       var cc = store.get('cfg') || {}; cc.adminPins = (cc.adminPins || []).filter(function (p) { return p !== pin; }).concat([pin]);
       store.set('cfg', cc); return bootstrap(req);
+    }
+    case 'changePin': {
+      // Reemplaza el PIN con el que entró este admin por uno nuevo (así se puede dar de baja el 2026 inicial).
+      var np = String(req.newPin || ''), old = String(req.pin);
+      if (!/^\d{4,8}$/.test(np)) return { ok: false, error: 'El PIN debe tener 4 a 8 números' };
+      if (np === '2026') return { ok: false, error: 'Elegí un PIN distinto del inicial' };
+      var c2 = store.get('cfg') || {};
+      c2.adminPins = (c2.adminPins || []).filter(function (p) { return p !== old && p !== np; }).concat([np]);
+      store.set('cfg', c2); req.pin = np; return bootstrap(req);
     }
   }
   return { ok: false, error: 'Acción desconocida' };
@@ -346,5 +407,5 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-if (typeof module !== 'undefined') module.exports = { api: api, tick: tick, bootstrap: bootstrap, currentSaturday: currentSaturday, cycleTimes: cycleTimes, drawCycle: drawCycle, getCfg: getCfg,
-  _S: _S, _saveHistory: _saveHistory, _setStore: function (s) { Store = s; }, _setNow: function (f) { global.NOW_OVERRIDE = f; }, _allHistory: _allHistory, _loadCycle: _loadCycle };
+if (typeof module !== 'undefined') module.exports = { api: api, tick: tick, bootstrap: bootstrap, currentSaturday: currentSaturday, cycleTimes: cycleTimes, drawCycle: drawCycle, getCfg: getCfg, setup: setup,
+  _S: _S, _saveHistory: _saveHistory, _memStore: _memStore, _utf8Len: _utf8Len, _validImage: _validImage, _validIso: _validIso, _pruneCycles: _pruneCycles, _setStore: function (s) { Store = s; }, _setNow: function (f) { global.NOW_OVERRIDE = f; }, _allHistory: _allHistory, _loadCycle: _loadCycle };

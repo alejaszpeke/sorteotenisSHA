@@ -235,8 +235,8 @@ try { S.me = localStorage.getItem('sha_me'); S.pin = localStorage.getItem('sha_p
 var app = document.getElementById('app'), sub = document.getElementById('sub');
 
 /* ---------- llamadas al servidor ---------- */
-function call(req){
-  req.pin = S.pin || undefined;
+function call(req, pinOverride){
+  req.pin = pinOverride || S.pin || undefined;
   return new Promise(function(resolve){
     if (window.__MOCK_API) { Promise.resolve(window.__MOCK_API(req)).then(resolve); return; }
     if (window.google && google.script && google.script.run) {
@@ -245,10 +245,17 @@ function call(req){
   });
 }
 function load(req){
+  // Un pedido a la vez: evita dobles toques (p. ej. "Anotarme" dos veces con conexión lenta).
+  if (S.busy && req) return Promise.resolve();
   S.busy = true; render();
   return call(req || {action:'bootstrap'}).then(function(r){
     S.busy = false;
-    if (r && r.ok) { S.data = r; S.err = ''; if (S.pin && !r.isAdmin) { S.pin = null; try{localStorage.removeItem('sha_pin')}catch(e){} } }
+    if (r && r.ok) {
+      S.data = r; S.err = '';
+      if (S.pin && !r.isAdmin) { S.pin = null; try{localStorage.removeItem('sha_pin')}catch(e){} }
+      // Si el nombre guardado en este celular ya no existe (lo quitaron), volver a preguntar quién sos.
+      if (S.me && !r.players.some(function(p){ return p.name === S.me; })) { S.me = null; try{localStorage.removeItem('sha_me')}catch(e){} }
+    }
     else S.err = (r && r.error) || 'Error';
     render();
   });
@@ -431,9 +438,19 @@ function viewAdm(){
   var lf = h('input', {type:'file', accept:'image/*'});
   root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Logo del club'), h('div', {class:'muted', style:'margin-bottom:8px'}, d.logo ? 'Hay un logo cargado. Subí otro para reemplazarlo.' : 'Todavía no hay logo.'), lf, h('div',{style:'height:8px'}),
     h('button', {onclick:function(){ if (lf.files[0]) resizeLogo(lf.files[0]).then(function(u){ load({action:'setLogo', logo:u}); }); }}, 'Subir logo')]));
-  var np2 = h('input', {type:'password', inputmode:'numeric', placeholder:'Nuevo PIN (4 a 8 números)'});
-  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admins'), h('div', {class:'muted', style:'margin-bottom:8px'}, 'Admins con PIN: ' + ((d.cfg && d.cfg.adminCount) || 0)), np2, h('div',{style:'height:6px'}),
-    h('button', {onclick:function(){ load({action:'addAdmin', newPin:np2.value}); }}, 'Agregar admin'),     h('div',{style:'height:12px'}), h('button', {class:'sec', onclick:function(){ S.pin = null; try{localStorage.removeItem('sha_pin')}catch(e){} load(); }}, 'Salir de admin')]));
+  var np2 = h('input', {type:'password', inputmode:'numeric', placeholder:'Nuevo PIN (4 a 8 números)'}), old = S.pin;
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admins'),
+    d.cfg && d.cfg.defaultPin ? h('div', {class:'err'}, 'Sigue activo el PIN inicial 2026: cambialo con "Cambiar mi PIN".') : null,
+    h('div', {class:'muted', style:'margin-bottom:8px'}, 'Admins con PIN: ' + ((d.cfg && d.cfg.adminCount) || 0)), np2, h('div',{style:'height:6px'}),
+    h('div', {class:'row'}, [
+      h('button', {onclick:function(){ load({action:'addAdmin', newPin:np2.value}); }}, 'Agregar admin'),
+      h('button', {class:'sec', onclick:function(){ var v = np2.value; if (!/^\d{4,8}$/.test(v)) { S.err = 'El PIN debe tener 4 a 8 números'; render(); return; }
+        if (!confirm('¿Reemplazar tu PIN actual por el nuevo? El viejo deja de funcionar.')) return;
+        S.pin = v; try{localStorage.setItem('sha_pin', v)}catch(e){}
+        // el servidor valida con el PIN viejo: lo mandamos explícito
+        S.busy = true; render(); call({action:'changePin', newPin:v}, old).then(function(r){ S.busy = false; if (r.ok) { S.data = r; S.err = ''; } else { S.pin = old; try{localStorage.setItem('sha_pin', old)}catch(e){} S.err = r.error; } render(); }); }}, 'Cambiar mi PIN')]),
+    h('div',{style:'height:12px'}), h('button', {class:'sec', onclick:function(){ S.pin = null; try{localStorage.removeItem('sha_pin')}catch(e){} load(); }}, 'Salir de admin')]));
+  if (d.storage) root.appendChild(h('div', {class:'muted', style:'text-align:center;margin:4px 0 10px'}, 'Espacio usado: ' + Math.round(d.storage.bytes / 1024) + ' KB de ' + Math.round(d.storage.max / 1024) + ' KB'));
   return root;
 }
 

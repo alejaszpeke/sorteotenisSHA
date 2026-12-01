@@ -1,5 +1,5 @@
-const E=require('../Engine.gs'); const assert=require('assert');
-const H=require('../seed_history.json');
+const E=require('../apps-script/Engine.gs'); const assert=require('assert');
+const H=require('../assets/seed_history.json');
 const AS='Ale Sz.';
 // 1) contadores = los que usamos a mano antes del 28/11
 const before=H.filter(s=>s.date<='2026-11-23');
