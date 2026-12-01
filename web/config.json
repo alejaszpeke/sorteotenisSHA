@@ -1,0 +1,12 @@
+{
+  "prod": {
+    "apiUrl": "https://script.google.com/macros/s/AKfycbyh5dp9_2NGvvTyYuO5uP98tLb3v3yG3mSj8InUCIcUnugOjT08LCiXDeydbeb1la8EaA/exec",
+    "name": "Grupo Tenis SHA",
+    "shortName": "Tenis SHA"
+  },
+  "dev": {
+    "apiUrl": "",
+    "name": "Grupo Tenis SHA (DEV)",
+    "shortName": "SHA DEV"
+  }
+}

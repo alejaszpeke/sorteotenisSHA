@@ -76,6 +76,14 @@ function call(req, pinOverride){
   req.pin = pinOverride || S.pin || undefined;
   return new Promise(function(resolve){
     if (window.__MOCK_API) { Promise.resolve(window.__MOCK_API(req)).then(resolve); return; }
+    if (window.API_URL) {
+      // Versión web (GitHub Pages): POST text/plain → sin preflight CORS; sin cookies → Google lo trata como anónimo.
+      fetch(window.API_URL, {method:'POST', body:JSON.stringify(req), headers:{'Content-Type':'text/plain;charset=utf-8'}, credentials:'omit', redirect:'follow'})
+        .then(function(r){ return r.text(); })
+        .then(function(t){ try { resolve(JSON.parse(t)); } catch(e) { resolve({ok:false, error:'El servidor respondió algo inesperado. Probá de nuevo en un rato.'}); } })
+        .catch(function(){ resolve({ok:false, error:'Sin conexión. Revisá internet y probá de nuevo.'}); });
+      return;
+    }
     if (window.google && google.script && google.script.run) {
       google.script.run.withSuccessHandler(resolve).withFailureHandler(function(e){ resolve({ok:false,error:String(e&&e.message||e)}); }).api(req);
     } else resolve({ok:false,error:'Sin conexión con el servidor'});

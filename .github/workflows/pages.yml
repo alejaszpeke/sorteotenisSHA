@@ -1,0 +1,61 @@
+# Publica la app en GitHub Pages (rama gh-pages):
+#   https://alejaszpeke.github.io/sorteotenisSHA/       ← rama main (PROD). Mientras main no tenga la versión web, redirige al link de Apps Script.
+#   https://alejaszpeke.github.io/sorteotenisSHA/dev/   ← rama development (DEV, con cartel rojo)
+# Corre los tests antes de publicar: si fallan, no se publica nada.
+name: Publicar app
+
+on:
+  push:
+    branches: [main, development]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: development, path: dev }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: prod }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Tests (development)
+        working-directory: dev
+        run: npm test
+
+      - name: Tests (main)
+        working-directory: prod
+        run: if [ -f package.json ]; then npm test; fi
+
+      - name: Build
+        run: |
+          mkdir -p site
+          # PROD (raíz)
+          if [ -f prod/web/config.json ]; then
+            (cd prod && node tools/build.js --web prod) && cp -r prod/out/web/prod/. site/
+          else
+            URL='https://script.google.com/macros/s/AKfycbyh5dp9_2NGvvTyYuO5uP98tLb3v3yG3mSj8InUCIcUnugOjT08LCiXDeydbeb1la8EaA/exec'
+            printf '<!doctype html><meta charset="utf-8"><title>Grupo Tenis SHA</title><meta http-equiv="refresh" content="0;url=%s"><a href="%s">Ir a Grupo Tenis SHA</a>\n' "$URL" "$URL" > site/index.html
+          fi
+          # DEV (/dev/)
+          (cd dev && node tools/build.js --web dev) && mkdir -p site/dev && cp -r dev/out/web/dev/. site/dev/
+          touch site/.nojekyll
+          ls -R site
+
+      - name: Publicar en gh-pages
+        working-directory: site
+        run: |
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publicar: main ${{ github.sha }} / ${{ github.ref_name }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

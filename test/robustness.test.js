@@ -27,6 +27,15 @@ assert(B._validImage(PNG, 8000) && B._validImage(JPG, 8000));
 assert(B._validIso('2026-12-07') && !B._validIso('2026-02-30') && !B._validIso('7/12/2026') && !B._validIso('') && !B._validIso(undefined));
 console.log('OK validaciones');
 
+// 2b) pedidos JSON de la versión web (doPost / doGet ?q=)
+assert.deepStrictEqual(B._parseReq({ postData: { contents: '{"action":"bootstrap"}' } }), { action: 'bootstrap' });
+assert.deepStrictEqual(B._parseReq({ parameter: { q: '{"action":"bootstrap"}' } }), { action: 'bootstrap' });
+assert.deepStrictEqual(B._parseReq({}), {}); assert.deepStrictEqual(B._parseReq(undefined), {});
+assert.deepStrictEqual(B._parseReq({ postData: { contents: '[1,2]' } }), {}); assert.deepStrictEqual(B._parseReq({ postData: { contents: 'null' } }), {});
+assert.throws(() => B._parseReq({ postData: { contents: 'no es json' } }));
+assert.throws(() => B._parseReq({ postData: { contents: 'x'.repeat(70000) } }), /grande/);
+console.log('OK pedidos web');
+
 // 3) API: alta de jugador, fotos, privacidad, día extra
 {
   fresh(['1234']); now = AR('2026-11-30', 13);

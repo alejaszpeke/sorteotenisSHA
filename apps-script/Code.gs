@@ -400,12 +400,30 @@ function _api(req) {
 }
 
 /* ---------- web app ---------- */
-function doGet() {
+/** Respuesta JSON para el cliente web (GitHub Pages). Sin scopes: ContentService no pide permisos. */
+function _json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+/** Lee el pedido del cuerpo de un POST (text/plain, sin preflight CORS) o del parámetro ?q= de un GET. */
+function _parseReq(e) {
+  var raw = (e && e.postData && e.postData.contents) || (e && e.parameter && e.parameter.q) || '';
+  if (!raw) return {};
+  if (raw.length > 60000) throw new Error('Pedido demasiado grande');
+  var r = JSON.parse(raw);
+  return (r && typeof r === 'object' && !Array.isArray(r)) ? r : {};
+}
+/** API JSON: POST <url>/exec con cuerpo {"action":...}. */
+function doPost(e) {
+  try { return _json(api(_parseReq(e))); } catch (err) { return _json({ ok: false, error: 'Pedido inválido' }); }
+}
+function doGet(e) {
+  // ?q={"action":"bootstrap"} → JSON (sirve para probar el backend desde el navegador)
+  if (e && e.parameter && e.parameter.q) { try { return _json(api(_parseReq(e))); } catch (err) { return _json({ ok: false, error: 'Pedido inválido' }); } }
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Grupo Tenis SHA')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-if (typeof module !== 'undefined') module.exports = { api: api, tick: tick, bootstrap: bootstrap, currentSaturday: currentSaturday, cycleTimes: cycleTimes, drawCycle: drawCycle, getCfg: getCfg, setup: setup,
+if (typeof module !== 'undefined') module.exports = { api: api, tick: tick, bootstrap: bootstrap, currentSaturday: currentSaturday, cycleTimes: cycleTimes, drawCycle: drawCycle, getCfg: getCfg, setup: setup, _parseReq: _parseReq,
   _S: _S, _saveHistory: _saveHistory, _memStore: _memStore, _utf8Len: _utf8Len, _validImage: _validImage, _validIso: _validIso, _pruneCycles: _pruneCycles, _setStore: function (s) { Store = s; }, _setNow: function (f) { global.NOW_OVERRIDE = f; }, _allHistory: _allHistory, _loadCycle: _loadCycle };
