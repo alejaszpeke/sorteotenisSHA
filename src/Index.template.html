@@ -58,7 +58,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;t
 .mrow .mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700;font-size:13px}
 .empty{text-align:center;padding:26px 10px}
 .empty img{height:80px;opacity:.9;margin-bottom:10px}
+#busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:10;overflow:hidden;display:none}
+#busy.on{display:block}
+#busy:after{content:'';position:absolute;top:0;bottom:0;width:40%;background:var(--lime);animation:busy 1s ease-in-out infinite}
+@keyframes busy{from{left:-40%}to{left:100%}}
 </style></head><body>
+<div id="busy"></div>
 <header><div id="logo"></div><div><div class="kick">Sociedad Hebraica Argentina</div><h1>GRUPO TENIS</h1><div class="sub" id="sub">Cargando…</div></div></header>
 <div class="wrap" id="app"></div>
 <nav id="nav"><button data-t="reg" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Anotarme</button><button data-t="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></svg>Sorteo</button><button data-t="adm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Admin</button></nav>
@@ -331,6 +336,7 @@ function modal(){
 }
 
 function render(){
+  document.getElementById('busy').classList.toggle('on', !!S.busy);
   var lg = document.getElementById('logo'); if (S.data && S.data.logo) { if (!lg.firstChild || lg.firstChild.src !== S.data.logo) { lg.innerHTML = ''; var li = new Image(); li.src = S.data.logo; lg.appendChild(li); } } else if (lg.firstChild) lg.innerHTML = '';
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function(b){ b.classList.toggle('on', b.dataset.t === S.tab); });
   app.innerHTML = '';

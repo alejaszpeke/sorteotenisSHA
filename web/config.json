@@ -5,7 +5,7 @@
     "shortName": "Tenis SHA"
   },
   "dev": {
-    "apiUrl": "",
+    "apiUrl": "https://script.google.com/macros/s/AKfycbysO0VVILt14caMsQWBGMCqhpANUR1X7uPo_wIBcdg7lsEy59AqHCDNGj3lr7Ij29joTg/exec",
     "name": "Grupo Tenis SHA (DEV)",
     "shortName": "SHA DEV"
   }

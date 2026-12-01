@@ -41,7 +41,10 @@ apps-script/Seed.gs      jugadores + historial inicial (seed())
 apps-script/Index.html   cliente (GENERADO por `npm run build`: NO editar a mano, editar src/)
 apps-script/appsscript.json
 src/                     Index.template.html + Flyer.js (fuente del cliente)
-tools/build.js           build del cliente (--check verifica, --dev arma out/dev/ con cartel DEV)
+tools/build.js           build del cliente (--check verifica, --dev arma out/dev/ con cartel DEV, --web dev|prod arma la PWA)
+tools/serve.js           servidor estático para probar out/web/<env>
+web/                     PWA: config.json (URLs backend), icon.svg + icons/, sw.js, install.js
+.github/workflows/       pages.yml: tests + publicación en GitHub Pages (rama gh-pages)
 test/                    engine.test.js, backend.test.js, robustness.test.js, e2e_server.js (servidor local + /flyers)
 assets/                  photos_small.json (10 caras 96px), logo_b64.txt, logo_small.png, seed_history.json
 out/                     (ignorado por git) build DEV
@@ -67,17 +70,29 @@ out/                     (ignorado por git) build DEV
 - Corre como Aleja; acceso "Cualquiera". Hay además un deployment archivado "Sin título".
 - Snapshot en `apps-script/` = lo desplegado en V3 (hashes SHA-256 prefijo: Code b1044f9e, Seed 57817f2a, Index 8bfbf8b1 sin newline final).
 - Estado de datos (con basura de prueba): ciclo sorteado sáb 5/12 con 8 inscriptos, SAB_AM "No habilitado", "Mati" de prueba. **Aleja debe** apretar "Reiniciar semana" en Admin, revisar turnos, cambiar el PIN y pedir que Mati se reanote.
-### DESARROLLO / PRUEBAS (a crear — primera tarea)
-1. Aleja crea (o Claude Code con clasp, si Aleja acepta) un proyecto Apps Script nuevo "Grupo Tenis SHA — DEV".
-2. `npm run build:dev` y subir **`out/dev/*`** (Code, Engine, Seed, Index con cartel DEV, appsscript.json). Con clasp: `clasp create --type webapp --rootDir out/dev` + `clasp push`; el login de clasp pide scopes del lado del desarrollador, no de los jugadores — avisarle a Aleja y confirmar.
-3. Implementar como aplicación web (ejecutar como yo / cualquiera). Ese link es DEV. Ejecutar `setup()` una vez desde el editor; cargar fotos/logo.
-4. Anotar acá el Script ID y la URL de DEV: `DEV_SCRIPT_ID = (pendiente)`, `DEV_URL = (pendiente)`.
-5. ✅ Cartel "DEV" listo: lo inserta `tools/build.js --dev` solo en `out/dev/Index.html` (nunca en `apps-script/`, que es lo que va a prod).
+### DESARROLLO / PRUEBAS (creado 01/12/2026 con clasp)
+- Proyecto Apps Script "Grupo Tenis SHA - DEV" (cuenta de Aleja). `DEV_SCRIPT_ID = 1ISxMHviZFu6jNnkwzPHGM2GEDRZF33j_diM-nZXdKs4Vu0s0wD6y3XYM`
+- Deployment DEV: `AKfycbysO0VVILt14caMsQWBGMCqhpANUR1X7uPo_wIBcdg7lsEy59AqHCDNGj3lr7Ij29joTg`
+- `DEV_URL` (backend + app vieja con cartel): https://script.google.com/macros/s/AKfycbysO0VVILt14caMsQWBGMCqhpANUR1X7uPo_wIBcdg7lsEy59AqHCDNGj3lr7Ij29joTg/exec
+- **App web DEV (instalable):** https://alejaszpeke.github.io/sorteotenisSHA/dev/
+- Arranca con fotos y logo precargados (los mete `build:dev` en Seed.gs). PIN admin DEV inicial: 2026.
+- Redesplegar DEV: `npm run deploy:dev` (build:dev → `clasp push --force` → nueva versión del mismo deployment; URL igual). `.clasp.json` (gitignored) apunta a DEV con `rootDir: out/dev`. **Nunca** apuntar clasp a prod sin OK de Aleja.
+- clasp está logueado como la cuenta de Aleja en esta PC (~/.clasprc.json). Ojo: clasp quedó instalado en el npm global del usuario; desde la herramienta PowerShell de Claude Code (sandbox) puede no verse → correrlo en la terminal del usuario.
+
+## 4b. Versión web (GitHub Pages) — arquitectura híbrida
+- Por qué: GitHub Pages es estático (no guarda datos); la app de Apps Script corre en un iframe de Google y no se puede instalar como app con ícono propio. Híbrido = **frontend en GitHub Pages (PWA instalable)** + **backend Apps Script** (datos, lock, sorteo), sin scopes nuevos.
+- Backend: `doPost(e)` recibe `{"action":...}` como `text/plain` (sin preflight CORS) y responde JSON (ContentService). `doGet(?q=...)` igual, para pruebas. `doGet` sin parámetros sigue sirviendo la app vieja.
+- Probado 01/12/2026: un POST **anónimo** (sin cookies) al /exec de DEV responde JSON sin redirigir al dominio openpack → resuelve el riesgo de acceso de jugadores con Gmail personal (solo para la versión web).
+- Cliente: si existe `window.API_URL` usa `fetch` (credentials: omit). `web/config.json` define la URL del backend por entorno. `tools/build.js --web dev|prod` arma `out/web/<env>/` con manifest, `sw.js` (red primero, cache de respaldo, nunca cachea la API), íconos e `install.js` (botón "Instalar" en Android; instrucciones en iPhone).
+- Ícono: `web/icon.svg` (diseño propio: pelota lima sobre cancha verde + "SHA"); PNGs en `web/icons/` (512 any+maskable, 192, 180 apple-touch, 32 favicon), generados con Edge headless.
+- Publicación: `.github/workflows/pages.yml` en cada push a `main` o `development`: tests → build → push forzado a la rama `gh-pages`. Raíz `/` = main (hoy redirige al link de Apps Script de prod hasta promover), `/dev/` = development. Requiere una vez: GitHub → Settings → Pages → Deploy from branch `gh-pages` / root.
+- **Promoción a prod de la versión web:** (1) nueva versión del deployment de prod con el Code.gs que tiene `doPost`; (2) merge development → main (el workflow publica la raíz con `web/config.json` prod). Hasta entonces la raíz redirige.
 
 ## 5. Procedimientos
 - **Requisitos (Windows):** Node LTS, Git y GitHub CLI (instalados con winget el 30/11/2026). Sin Python.
 - **Tests:** `npm test` = build --check + engine + backend + robustness (incluye temporada simulada de 40 fines de semana con límites reales de Script Properties y medición de tiempo del sorteo).
 - **E2E manual:** `npm run e2e` → http://localhost:8765 (app DEV con backend en memoria, PIN 1234; `POST /now ["2026-12-02",22,5]` mueve el reloj; `POST /reset`) y http://localhost:8765/flyers (galería de flyers). En Claude Code: `.claude/launch.json` → `e2e-dev` en el navegador integrado.
+- **Probar la web local contra el backend DEV real:** `npm run build:web` y `node tools/serve.js out/web/dev 8780` (o `web-dev` en `.claude/launch.json`).
 - **Build del cliente:** `npm run build` (prod) / `npm run build:dev` (out/dev con cartel). Compila los `<script>` para detectar errores de sintaxis.
 - **Deploy sin clasp (como se hizo):** editor Apps Script en Chrome, `monaco.editor.getModels()` (Código.gs, Engine.gs, Seed.gs, Index.html) → `setValue` → Ctrl+S → verificar SHA-256 con `crypto.subtle`. Contenido en `String.raw` (sin backticks ni `${`). Pegar a mano base64 corrompe: verificar por chunks.
 - **Nueva versión en un deployment:** Implementar → Administrar implementaciones → lápiz → Versión: Nueva versión → Implementar (URL igual).
@@ -89,12 +104,14 @@ out/                     (ignorado por git) build DEV
 1c. Repo GitHub: ver si es público. Contiene fotos de jugadores, nombres, URL de prod y el PIN inicial.
 1d. El sorteo completo (5 turnos × 13, 20.000 muestras) tarda ~1,7 s en Node; en Apps Script puede tardar 10-20 s. Durante ese tiempo otros pedidos esperan el lock (máx 20 s) y podrían ver un error y reintentar.
 1e. Si el admin anota "Invitado a conseguir" y quedan 3 en total, el motor agrega otro invitado (2 invitados en el partido). No es bug de regla, pero conviene saberlo.
-2. El link redirige al dominio Workspace de Aleja (`/a/macros/openpack.com.ar/...`): jugadores con Gmail personal podrían ser bloqueados. **No probado.** Probar con ventana privada / Gmail personal; si falla, evaluar alternativas (otro hosting estático + backend, o cuenta Gmail personal para el proyecto) — consultar a Aleja.
+2. El link de Apps Script redirige al dominio Workspace de Aleja (`/a/macros/openpack.com.ar/...`): jugadores con Gmail personal podrían ser bloqueados (no probado con la app vieja). **La versión web lo evita**: la API anónima funciona (probado en DEV 01/12/2026).
 3. `navigator.share` sin probar en celular real.
 4. DOM_PM = verde: confirmar.
 5. Límite 500 KB de Script Properties: vigilar con fotos + historial.
 6. Documentación vieja: `claude/plan-app-sorteo.md` (proyecto claude.ai) describe PWA+Sheet+trigger, **superado**; actualizar. No existe GUIA.md vigente.
-7. Mejoras a considerar (proponer, no imponer): botón "mover a descansa" al quitar partido, PWA instalable/ícono, aviso por WhatsApp compartible, historial visible, test de acceso externo.
+7. Mejoras a considerar (proponer, no imponer): botón "mover a descansa" al quitar partido, aviso por WhatsApp compartible, historial visible. (PWA instalable + ícono: hecho en `development`.)
+8. Cada acción en la versión web tarda ~2 s (ida y vuelta a Apps Script); hay barra de carga arriba. La respuesta incluye fotos (~35 KB) en cada acción: optimizable si molesta.
+9. Instalación en celular real (Android e iPhone) sin probar todavía: probar con el link DEV.
 
 ## 7. Cómo trabajar
 - Cambios chicos, tests primero, probar en DEV, mostrarle a Aleja, recién ahí promover.

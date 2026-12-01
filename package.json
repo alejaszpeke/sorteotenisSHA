@@ -5,6 +5,8 @@
   "scripts": {
     "build": "node tools/build.js",
     "build:dev": "node tools/build.js --dev",
+    "build:web": "node tools/build.js --web dev",
+    "deploy:dev": "node tools/build.js --dev && clasp push --force && clasp update-deployment AKfycbysO0VVILt14caMsQWBGMCqhpANUR1X7uPo_wIBcdg7lsEy59AqHCDNGj3lr7Ij29joTg --description dev",
     "test": "node tools/build.js --check && node test/engine.test.js && node test/backend.test.js && node test/robustness.test.js",
     "e2e": "node tools/build.js --dev && node test/e2e_server.js --dev"
   }

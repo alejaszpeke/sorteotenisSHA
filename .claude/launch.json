@@ -6,6 +6,12 @@
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
       "runtimeArgs": ["test/e2e_server.js", "--dev", "--port", "8765"],
       "port": 8765
+    },
+    {
+      "name": "web-dev",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["tools/serve.js", "out/web/dev", "8780"],
+      "port": 8780
     }
   ]
 }
