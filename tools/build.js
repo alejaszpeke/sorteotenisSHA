@@ -4,9 +4,9 @@
  *
  *   node tools/build.js           regenera apps-script/Index.html (lo que va a PROD)
  *   node tools/build.js --check   falla si apps-script/Index.html no está al día con src/
- *   node tools/build.js --dev     arma out/dev/ = copia de apps-script/ con cartel "DEV" en el cliente
+ *   node tools/build.js --dev [dev2]   arma out/dev/ (u out/dev2/) = copia de apps-script/ con cartel en el cliente
  *                                 (para subir al proyecto Apps Script de desarrollo; NUNCA a prod)
- *   node tools/build.js --web dev|prod   arma out/web/<env>/ = la app instalable para GitHub Pages
+ *   node tools/build.js --web dev|dev2|prod   arma out/web/<env>/ = la app instalable para GitHub Pages
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
@@ -34,7 +34,7 @@ function buildWeb(env, html) {
   if (!cfg) throw new Error('Entorno desconocido: ' + env);
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.apiUrl || '')) throw new Error('web/config.json: falta apiUrl válida para ' + env);
   const dir = path.join(ROOT, 'out/web', env); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'icons'), { recursive: true });
-  const version = require('crypto').createHash('sha256').update(html + JSON.stringify(cfg) + rd('web/install.js') + rd('web/sw.js')).digest('hex').slice(0, 10);
+  const version = require('crypto').createHash('sha256').update(env + html + JSON.stringify(cfg) + rd('web/install.js') + rd('web/sw.js')).digest('hex').slice(0, 10);
   const head = [
     '<link rel="manifest" href="manifest.webmanifest">',
     '<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">',
@@ -42,15 +42,15 @@ function buildWeb(env, html) {
     '<meta name="apple-mobile-web-app-title" content="' + cfg.shortName + '">',
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
     '<meta name="description" content="Inscripción y sorteo semanal del grupo de tenis SHA">',
-    '<script>window.API_URL=' + JSON.stringify(cfg.apiUrl) + ';window.APP_VERSION=' + JSON.stringify(version) + ';</script>'
+    '<script>window.API_URL=' + JSON.stringify(cfg.apiUrl) + ';window.APP_VERSION=' + JSON.stringify(version) + ';window.APP_ENV=' + JSON.stringify(env) + ';</script>'
   ].join('\n');
   let page = html.replace('</head>', head + '\n</head>')
     .replace('<title>Grupo Tenis SHA</title>', '<title>' + cfg.name + '</title>')
     .replace('</body>', '<script>\n' + rd('web/install.js') + '\n</script>\n</body>');
-  if (env === 'dev') page = page.replace('<body>', '<body>' + DEV_BANNER);
+  if (BANNERS[env]) page = page.replace('<body>', '<body>' + BANNERS[env]);
   checkScripts(page, 'web/' + env + '/index.html');
   fs.writeFileSync(path.join(dir, 'index.html'), page);
-  fs.writeFileSync(path.join(dir, 'sw.js'), rd('web/sw.js').replace('__VERSION__', version));
+  fs.writeFileSync(path.join(dir, 'sw.js'), rd('web/sw.js').replace('__ENV__', env).replace('__VERSION__', version));
   fs.writeFileSync(path.join(dir, 'manifest.webmanifest'), JSON.stringify({
     name: cfg.name, short_name: cfg.shortName, description: 'Inscripción y sorteo semanal del grupo de tenis SHA',
     lang: 'es-AR', start_url: './?app=1', scope: './', display: 'standalone', orientation: 'portrait',
@@ -66,7 +66,9 @@ function buildWeb(env, html) {
   return dir;
 }
 
-const DEV_BANNER = '<div id="devBanner" style="position:sticky;top:0;z-index:9;background:#ff2d55;color:#fff;text-align:center;font:700 13px/1.2 sans-serif;letter-spacing:2px;padding:6px">DEV · PRUEBAS · no es el link oficial</div>';
+const banner = (bg, txt) => '<div id="devBanner" style="position:sticky;top:0;z-index:9;background:' + bg + ';color:#fff;text-align:center;font:700 13px/1.2 sans-serif;letter-spacing:2px;padding:6px">' + txt + '</div>';
+const DEV_BANNER = banner('#ff2d55', 'DEV · PRUEBAS · no es el link oficial');
+const BANNERS = { dev: DEV_BANNER, dev2: banner('#7b2cff', 'DEV2 · PRUEBAS V2 · no es el link oficial') };
 
 function main() {
   const args = process.argv.slice(2), html = build(), n = checkScripts(html, 'Index.html');
@@ -83,8 +85,11 @@ function main() {
     console.log('OK build web ' + env + ' en ' + path.relative(ROOT, buildWeb(env, html)));
     return;
   }
-  if (args.includes('--dev')) {
-    const dir = path.join(ROOT, 'out/dev'); fs.mkdirSync(dir, { recursive: true });
+  const di = args.indexOf('--dev');
+  if (di >= 0) {
+    const env = (args[di + 1] && args[di + 1].indexOf('--') !== 0) ? args[di + 1] : 'dev';
+    if (!BANNERS[env]) throw new Error('Entorno de desarrollo desconocido: ' + env);
+    const dir = path.join(ROOT, 'out', env); fs.mkdirSync(dir, { recursive: true });
     ['Code.gs', 'Engine.gs', 'appsscript.json'].forEach((f) => fs.copyFileSync(path.join(ROOT, 'apps-script', f), path.join(dir, f)));
     // DEV arranca con fotos y logo precargados (en prod se cargan desde la app)
     const seedGs = rd('apps-script/Seed.gs')
@@ -92,10 +97,10 @@ function main() {
       .replace('var SEED_LOGO = null;', () => 'var SEED_LOGO = ' + JSON.stringify(rd('assets/logo_b64.txt').trim()) + ';');
     if (seedGs.indexOf('SEED_PHOTOS = {}') >= 0 || seedGs.indexOf('SEED_LOGO = null') >= 0) throw new Error('No se pudieron precargar fotos/logo en Seed.gs');
     fs.writeFileSync(path.join(dir, 'Seed.gs'), seedGs);
-    const dev = html.replace('<body>', '<body>' + DEV_BANNER).replace('<title>Grupo Tenis SHA</title>', '<title>[DEV] Grupo Tenis SHA</title>');
+    const dev = html.replace('<body>', '<body>' + BANNERS[env]).replace('<title>Grupo Tenis SHA</title>', '<title>[' + env.toUpperCase() + '] Grupo Tenis SHA</title>');
     if (dev.indexOf('devBanner') < 0) throw new Error('No se pudo insertar el cartel DEV');
     fs.writeFileSync(path.join(dir, 'Index.html'), dev);
-    console.log('OK build DEV en out/dev/ (con cartel DEV)');
+    console.log('OK build ' + env.toUpperCase() + ' en out/' + env + '/ (con cartel)');
     return;
   }
   fs.writeFileSync(out, html);

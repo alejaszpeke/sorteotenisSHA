@@ -7,7 +7,10 @@
     "build:dev": "node tools/build.js --dev",
     "build:web": "node tools/build.js --web dev",
     "deploy:dev": "node tools/build.js --dev && clasp push --force && clasp update-deployment AKfycbysO0VVILt14caMsQWBGMCqhpANUR1X7uPo_wIBcdg7lsEy59AqHCDNGj3lr7Ij29joTg --description dev",
-    "test": "node tools/build.js --check && node test/engine.test.js && node test/backend.test.js && node test/robustness.test.js",
-    "e2e": "node tools/build.js --dev && node test/e2e_server.js --dev"
+    "test": "node tools/build.js --check && node test/engine.test.js && node test/backend.test.js && node test/robustness.test.js && node test/v2.test.js",
+    "e2e": "node tools/build.js --dev && node test/e2e_server.js --dev",
+    "build:dev2": "node tools/build.js --dev dev2",
+    "build:web:dev2": "node tools/build.js --web dev2",
+    "deploy:dev2": "node tools/build.js --dev dev2 && cd out/dev2 && clasp push --force && clasp update-deployment AKfycbyodCX8Yx0_I_nQjKBFxlNJqQdgQoua8lI9oOZLsg4iqUWPdXo-VqGRVh0lCw4RUaHT --description dev2"
   }
 }

@@ -6,14 +6,14 @@
 var AR_OFFSET_H = 3; // Argentina = UTC-3 todo el año
 var DEFAULT_APP_CFG = {
   openDow: 1, openHour: 12,          // abre lunes 12:00
-  closeDow: 3, closeHour: 22,        // cierra y sortea miércoles 22:00
+  closeDow: 3, closeHour: 22, closeMin: 0, // cierra y sortea miércoles 22:00 (el admin lo cambia con setSchedule)
   adminPins: [],
   engine: {}                          // overrides del motor (ver Engine.gs DEFAULT_CFG)
 };
 
 // Motor (Engine.gs): en Apps Script comparte el ámbito global; en Node se importa.
-var TURNOS, drawWeekend, computeCounters, DEFAULT_CFG, INVITADO, pairsInWindow, lowestK, _pairKey;
-if (typeof module !== 'undefined') { var E_ = require('./Engine.gs'); TURNOS = E_.TURNOS; drawWeekend = E_.drawWeekend; computeCounters = E_.computeCounters; DEFAULT_CFG = E_.DEFAULT_CFG; INVITADO = E_.INVITADO; pairsInWindow = E_.pairsInWindow; lowestK = E_.lowestK; _pairKey = E_._pairKey; }
+var TURNOS, drawWeekend, drawSession, computeCounters, DEFAULT_CFG, INVITADO, pairsInWindow, lowestK, _pairKey;
+if (typeof module !== 'undefined') { var E_ = require('./Engine.gs'); TURNOS = E_.TURNOS; drawWeekend = E_.drawWeekend; drawSession = E_.drawSession; computeCounters = E_.computeCounters; DEFAULT_CFG = E_.DEFAULT_CFG; INVITADO = E_.INVITADO; pairsInWindow = E_.pairsInWindow; lowestK = E_.lowestK; _pairKey = E_._pairKey; }
 
 /* ---------- almacenamiento ---------- */
 var MAX_VALUE_BYTES = 9000;  // Script Properties: ~9 KB por valor (en bytes UTF-8, no caracteres)
@@ -44,20 +44,21 @@ function _wrapStore(data, put, remove) {
   };
 }
 var Store = null;           // los tests lo reemplazan por _memStore()
+var _reqStore = null;       // en Apps Script: se lee Script Properties UNA vez por pedido (antes se releía en cada acceso)
 function _gasStore() {
   var props = PropertiesService.getScriptProperties();
   return _wrapStore(props.getProperties(), function (k, s) { props.setProperty(k, s); }, function (k) { props.deleteProperty(k); });
 }
 /** Almacén en memoria para tests y servidor local, con los mismos límites que producción. */
 function _memStore() { return _wrapStore({}, function () {}, function () {}); }
-function _S() { return Store || _gasStore(); }
+function _S() { return Store || _reqStore || _gasStore(); }
 function _now() { return (typeof NOW_OVERRIDE !== 'undefined' && NOW_OVERRIDE) ? NOW_OVERRIDE() : new Date(); }
 
 /* ---------- fechas (hora Argentina) ---------- */
 function _pad(n) { return (n < 10 ? '0' : '') + n; }
 function _isoOf(ms) { var t = new Date(ms); return t.getUTCFullYear() + '-' + _pad(t.getUTCMonth() + 1) + '-' + _pad(t.getUTCDate()); }
 /** instante (ms UTC) de "YYYY-MM-DD hh:00" hora Argentina */
-function _arToMs(iso, hour) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2], hour + AR_OFFSET_H, 0, 0); }
+function _arToMs(iso, hour, min) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2], hour + AR_OFFSET_H, min || 0, 0); }
 function _addDays(iso, n) { var p = iso.split('-'); return _isoOf(Date.UTC(+p[0], +p[1] - 1, +p[2]) + n * 86400000); }
 function _arDate(ms) { return _isoOf(ms - AR_OFFSET_H * 3600000); }
 function _dow(iso) { var p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); }
@@ -74,7 +75,7 @@ function cycleTimes(S, cfg) {
   // S es sábado. Abre el día openDow (lunes = 5 días antes) y cierra el día closeDow (miércoles = 3 días antes).
   var back = function (dow) { var n = (6 - dow + 7) % 7; return n === 0 ? 7 : n; };
   return { openAt: _arToMs(_addDays(S, -back(cfg.openDow)), cfg.openHour),
-           closeAt: _arToMs(_addDays(S, -back(cfg.closeDow)), cfg.closeHour),
+           closeAt: _arToMs(_addDays(S, -back(cfg.closeDow)), cfg.closeHour, cfg.closeMin),
            endAt: _arToMs(_addDays(S, 2), cfg.openHour) };
 }
 function currentSaturday(nowMs, cfg) {
@@ -132,8 +133,34 @@ function _pruneCycles(S) {
 }
 
 /* ---------- sorteo ---------- */
+function _resultOf(r) {
+  return { turno: r.turno, label: TURNOS[r.turno].label, theme: TURNOS[r.turno].theme, date: r.date, matches: r.matches, descansa: r.descansa, sinPartido: r.sinPartido || [], notes: r.notes };
+}
+function _sortResults(rs) {
+  return rs.sort(function (a, b) { return (a.date + TURNOS[a.turno].order).localeCompare(b.date + TURNOS[b.turno].order); });
+}
+/**
+ * Admin: sortea (o re-sortea) UN turno, sin tocar los demás. Respeta las mismas reglas que el sorteo completo:
+ * cuenta lo ya sorteado ese fin de semana (descansos, reservas del mismo día, parejas).
+ */
+function drawTurno(c, key, rng) {
+  var t0 = Date.now(), cfg = getCfg(), roster = (c.regs[key] || []).slice();
+  var others = (c.results || []).filter(function (r) { return r.turno !== key; });
+  var date = _turnoDate(c, key), desc = [], resHoy = [];
+  others.forEach(function (r) {
+    desc = desc.concat(r.descansa || []);
+    if (r.date === date) r.matches.forEach(function (m) { if (m.reserva) resHoy.push(m.reserva); });
+  });
+  var hist = _allHistory().filter(function (h) { return h.cycle !== c.saturday; })
+    .concat(others.map(function (r) { return { date: r.date, turno: r.turno, matches: r.matches, descansa: r.descansa }; }));
+  var r = drawSession({ history: hist, date: date, turno: key, roster: roster, cfg: cfg.engine, rng: rng, weekendDescansaron: desc, reservaronHoy: resHoy });
+  c.results = _sortResults(others.concat([_resultOf(r)]));
+  c.drawn = true; c.drawnAt = _now().getTime(); c.drawMs = Date.now() - t0; delete c.noAuto;
+  _persistCycle(c);
+  return c;
+}
 function drawCycle(S, rng) {
-  var cfg = getCfg(), c = _loadCycle(S), hist = _allHistory().filter(function (h) { return h.cycle !== S; });
+  var t0 = Date.now(), cfg = getCfg(), c = _loadCycle(S), hist = _allHistory().filter(function (h) { return h.cycle !== S; });
   var sessions = [];
   Object.keys(TURNOS).forEach(function (key) {
     var t = c.turnos[key] || {};
@@ -141,10 +168,8 @@ function drawCycle(S, rng) {
     if (t.enabled && roster.length > 0) sessions.push({ turno: key, date: _turnoDate(c, key), roster: roster.slice() });
   });
   var res = drawWeekend({ history: hist, sessions: sessions, cfg: cfg.engine, rng: rng });
-  c.results = res.map(function (r) {
-    return { turno: r.turno, label: TURNOS[r.turno].label, theme: TURNOS[r.turno].theme, date: r.date, matches: r.matches, descansa: r.descansa, sinPartido: r.sinPartido || [], notes: r.notes };
-  });
-  c.drawn = true; c.drawnAt = _now().getTime(); delete c.noAuto;
+  c.results = res.map(_resultOf);
+  c.drawn = true; c.drawnAt = _now().getTime(); c.drawMs = Date.now() - t0; delete c.noAuto;
   _persistCycle(c);
   return c;
 }
@@ -246,7 +271,8 @@ function setup() { _ensureInit(); return 'ok: ' + _players().length + ' jugadore
 function _isAdmin(pin) { var p = getCfg().adminPins; return !!pin && p.indexOf(String(pin)) >= 0; }
 function _status(c, cfg, nowMs) {
   var t = cycleTimes(c.saturday, cfg);
-  return { saturday: c.saturday, openAt: t.openAt, closeAt: t.closeAt, now: nowMs, state: c.drawn ? 'drawn' : (nowMs >= t.closeAt ? 'closed' : 'open') };
+  return { saturday: c.saturday, openAt: t.openAt, closeAt: t.closeAt, now: nowMs,
+           schedule: { closeDow: cfg.closeDow, closeHour: cfg.closeHour, closeMin: cfg.closeMin || 0 }, paused: !!c.noAuto, state: c.drawn ? 'drawn' : (nowMs >= t.closeAt ? 'closed' : 'open') };
 }
 
 function bootstrap(req) {
@@ -262,6 +288,7 @@ function bootstrap(req) {
   if (out.isAdmin) {
     out.counters = computeCounters(_allHistory(), _engCfg(cfg));
     out.cfg = { adminCount: cfg.adminPins.length, defaultPin: cfg.adminPins.indexOf('2026') >= 0 };
+    if (c.drawMs != null) out.drawMs = c.drawMs;
     if (S_.bytes) out.storage = { bytes: S_.bytes(), max: MAX_TOTAL_BYTES };
   }
   return out;
@@ -276,13 +303,14 @@ function _canEdit(c, cfg, nowMs, admin) {
 function api(req) {
   var lock = (typeof LockService !== 'undefined') ? LockService.getScriptLock() : null;
   try {
-    if (lock) lock.waitLock(20000);
+    if (lock) lock.waitLock(30000);
+    if (!Store && typeof PropertiesService !== 'undefined') _reqStore = _gasStore();
     _ensureInit();
     tick();
     return _api(req || {});
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) };
-  } finally { if (lock) try { lock.releaseLock(); } catch (e2) {} }
+  } finally { _reqStore = null; if (lock) try { lock.releaseLock(); } catch (e2) {} }
 }
 
 function _api(req) {
@@ -358,7 +386,30 @@ function _api(req) {
       c.results = (c.results || []).filter(function (r) { return r.turno !== tk; });
       c.drawn = c.results.length > 0;
       if (!c.drawn) delete c.drawnAt;
+      // Si ya pasó el cierre y quedó sin sorteo, que no se vuelva a sortear todo solo: el admin sortea el turno a mano.
+      if (!c.drawn && nowMs >= cycleTimes(S, cfg).closeAt) c.noAuto = true;
       _persistCycle(c); return bootstrap(req);
+    }
+    case 'drawTurno': {
+      var dk = String(req.turno || '');
+      if (!TURNOS[dk]) return { ok: false, error: 'Turno desconocido' };
+      if (!c.turnos[dk] || !c.turnos[dk].enabled) return { ok: false, error: 'Ese turno no está habilitado' };
+      if (!(c.regs[dk] || []).length) return { ok: false, error: 'No hay nadie anotado en ese turno' };
+      drawTurno(c, dk); return bootstrap(req);
+    }
+    case 'setSchedule': {
+      // Día y hora del cierre + sorteo automático (lunes a viernes). Rige desde el ciclo actual.
+      var dw = +req.closeDow, hh = +req.closeHour, mi = +(req.closeMin || 0);
+      if (!(dw >= 1 && dw <= 5) || !(hh >= 0 && hh <= 23) || !(mi >= 0 && mi <= 59) || [dw, hh, mi].some(function (x) { return x !== Math.floor(x); }))
+        return { ok: false, error: 'Día u hora inválidos' };
+      var ns = {}, k2; for (k2 in cfg) ns[k2] = cfg[k2]; ns.closeDow = dw; ns.closeHour = hh; ns.closeMin = mi;
+      var tt = cycleTimes(S, ns);
+      if (tt.closeAt <= tt.openAt) return { ok: false, error: 'El sorteo tiene que ser después de que abre la inscripción (lunes ' + _pad(cfg.openHour) + ':00)' };
+      var c3 = store.get('cfg') || {}; c3.closeDow = dw; c3.closeHour = hh; c3.closeMin = mi;
+      store.set('cfg', c3);
+      // Si la semana estaba en pausa (reinicio manual) y el nuevo horario todavía no pasó, vuelve el sorteo automático.
+      if (!c.drawn && c.noAuto && nowMs < tt.closeAt) { delete c.noAuto; _saveCycle(c); }
+      return bootstrap(req);
     }
     case 'resetMatch': {
       var rr = (c.results || []).filter(function (r) { return r.turno === req.turno; })[0];
@@ -425,5 +476,5 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-if (typeof module !== 'undefined') module.exports = { api: api, tick: tick, bootstrap: bootstrap, currentSaturday: currentSaturday, cycleTimes: cycleTimes, drawCycle: drawCycle, getCfg: getCfg, setup: setup, _parseReq: _parseReq,
+if (typeof module !== 'undefined') module.exports = { api: api, tick: tick, drawTurno: drawTurno, bootstrap: bootstrap, currentSaturday: currentSaturday, cycleTimes: cycleTimes, drawCycle: drawCycle, getCfg: getCfg, setup: setup, _parseReq: _parseReq,
   _S: _S, _saveHistory: _saveHistory, _memStore: _memStore, _utf8Len: _utf8Len, _validImage: _validImage, _validIso: _validIso, _pruneCycles: _pruneCycles, _setStore: function (s) { Store = s; }, _setNow: function (f) { global.NOW_OVERRIDE = f; }, _allHistory: _allHistory, _loadCycle: _loadCycle };
