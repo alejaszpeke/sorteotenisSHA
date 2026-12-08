@@ -1,6 +1,7 @@
 # Publica la app en GitHub Pages (rama gh-pages):
 #   https://alejaszpeke.github.io/sorteotenisSHA/       ← rama main (PROD). Mientras main no tenga la versión web, redirige al link de Apps Script.
 #   https://alejaszpeke.github.io/sorteotenisSHA/dev/   ← rama development (DEV, con cartel rojo)
+#   https://alejaszpeke.github.io/sorteotenisSHA/dev2/  ← rama development-v2 si existe (DEV2, cartel violeta): se rearma también acá para no borrarla
 # Corre los tests antes de publicar: si fallan, no se publica nada.
 name: Publicar app
 
@@ -24,6 +25,9 @@ jobs:
         with: { ref: development, path: dev }
       - uses: actions/checkout@v4
         with: { ref: main, path: prod }
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with: { ref: development-v2, path: dev2 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
 
@@ -47,6 +51,10 @@ jobs:
           fi
           # DEV (/dev/)
           (cd dev && node tools/build.js --web dev) && mkdir -p site/dev && cp -r dev/out/web/dev/. site/dev/
+          # DEV2 (/dev2/), si la rama existe y tiene el entorno dev2
+          if [ -f dev2/web/config.json ] && grep -q '"dev2"' dev2/web/config.json; then
+            (cd dev2 && node tools/build.js --web dev2) && mkdir -p site/dev2 && cp -r dev2/out/web/dev2/. site/dev2/
+          fi
           touch site/.nojekyll
           ls -R site
 

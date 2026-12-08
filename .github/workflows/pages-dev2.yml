@@ -1,7 +1,7 @@
 # Publica DEVELOPMENT.V2 en https://alejaszpeke.github.io/sorteotenisSHA/dev2/ (cartel violeta).
 # Solo reemplaza la carpeta dev2/ de la rama gh-pages: NO toca la raíz (prod) ni /dev/.
-# Ojo: el workflow "Publicar app" (pushes a main/development) rearma gh-pages de cero y borra /dev2/;
-# para volver a publicarla alcanza con otro push a development-v2.
+# El workflow "Publicar app" (pushes a main/development) también rearma /dev2/ desde development-v2;
+# este solo hace falta para publicar cambios de development-v2 sin tocar lo demás.
 name: Publicar dev2
 
 on:
