@@ -2,6 +2,7 @@
 #   https://alejaszpeke.github.io/sorteotenisSHA/       ← rama main (PROD). Mientras main no tenga la versión web, redirige al link de Apps Script.
 #   https://alejaszpeke.github.io/sorteotenisSHA/dev/   ← rama development (DEV, con cartel rojo)
 #   https://alejaszpeke.github.io/sorteotenisSHA/dev2/  ← rama development-v2 si existe (DEV2, cartel violeta): se rearma también acá para no borrarla
+#   https://alejaszpeke.github.io/sorteotenisSHA/chicas/ ← rama chicas-de-tenis si existe (grupo Chicas de tenis): ídem
 # Corre los tests antes de publicar: si fallan, no se publica nada.
 name: Publicar app
 
@@ -28,6 +29,9 @@ jobs:
       - uses: actions/checkout@v4
         continue-on-error: true
         with: { ref: development-v2, path: dev2 }
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with: { ref: chicas-de-tenis, path: chicas }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
 
@@ -54,6 +58,10 @@ jobs:
           # DEV2 (/dev2/), si la rama existe y tiene el entorno dev2
           if [ -f dev2/web/config.json ] && grep -q '"dev2"' dev2/web/config.json; then
             (cd dev2 && node tools/build.js --web dev2) && mkdir -p site/dev2 && cp -r dev2/out/web/dev2/. site/dev2/
+          fi
+          # CHICAS (/chicas/), si la rama existe y tiene el grupo
+          if [ -f chicas/web/config.json ] && grep -q '"chicas"' chicas/web/config.json; then
+            (cd chicas && node tools/build.js --web chicas) && mkdir -p site/chicas && cp -r chicas/out/web/chicas/. site/chicas/
           fi
           touch site/.nojekyll
           ls -R site
