@@ -1,0 +1,32 @@
+{
+  "name": "Grupo Tenis SHA (DEV)",
+  "short_name": "SHA DEV",
+  "description": "Inscripción y sorteo semanal del grupo de tenis SHA",
+  "lang": "es-AR",
+  "start_url": "./?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#072a1b",
+  "theme_color": "#072a1b",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

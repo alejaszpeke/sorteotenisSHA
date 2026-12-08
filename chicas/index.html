@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#4b0f31">
+<title>Chicas de tenis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700&family=Instrument+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--lime:#cdff08;--bg:#072a1b;--card:#0e3b28;--line:rgba(255,255,255,.10)}
+body{font-family:'Instrument Sans',-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1200px 500px at 50% -10%,#0f5a39 0%,var(--bg) 60%) fixed;color:#fff;min-height:100vh;padding-bottom:88px;-webkit-tap-highlight-color:transparent}
+h1{font-family:'Big Shoulders Display',Impact,sans-serif;font-size:30px;color:var(--lime);letter-spacing:.8px;line-height:1}
+header{padding:14px 16px 10px;display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto}
+header img{height:52px;width:auto;display:block;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+header .sub{font-size:12.5px;opacity:.8;margin-top:5px}
+header .kick{font-size:10.5px;letter-spacing:2.2px;opacity:.7;text-transform:uppercase;margin-bottom:3px}
+.wrap{padding:6px 16px 16px;max-width:560px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.card h2{font-size:17px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.turno{padding:0;overflow:hidden}
+.turno .body{padding:12px 14px 14px}
+.th{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.th.clay{background:linear-gradient(135deg,#c4673f,#8f4528)}
+.th.blue{background:linear-gradient(135deg,#2373c4,#134578)}
+.th.grass{background:linear-gradient(135deg,#2f8143,#1b4d28)}
+.th .tt{flex:1;min-width:0}
+.th .ttl{font-family:'Big Shoulders Display',Impact,sans-serif;font-size:30px;line-height:1;color:var(--lime);letter-spacing:.5px}
+.th .cnt{font-size:12px;opacity:.9;margin-top:3px}
+.dt{background:var(--lime);color:#0a3d24;border-radius:12px;padding:6px 11px;text-align:center;font-family:'Big Shoulders Display',Impact,sans-serif;line-height:.95;min-width:58px}
+.dt b{display:block;font-size:30px}.dt span{font-size:13px;letter-spacing:1.2px}
+.badge{font-size:11px;padding:3px 9px;border-radius:99px;background:var(--lime);color:#0a3d24;font-weight:700}
+.badge.off{background:rgba(255,255,255,.22);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 10px}
+.chip{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.09);border-radius:99px;padding:3px 12px 3px 3px;font-size:13px}
+.av{width:30px;height:30px;border-radius:50%;background:#e1e4e8 center/cover;color:#464e5a;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--lime);flex:none}
+button,select,input{font:inherit}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;background:var(--lime);color:#0a3d24;cursor:pointer}
+button.sec{background:rgba(255,255,255,.14);color:#fff}
+button.danger{background:#ff6b6b;color:#fff}
+button.sm{padding:7px 11px;font-size:12.5px;border-radius:10px}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select{padding:11px;border-radius:10px;border:0;background:#fff;color:#111;width:100%}
+.muted{opacity:.75;font-size:13px}
+.err{background:#ff6b6b;color:#fff;padding:10px;border-radius:10px;margin-bottom:10px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(5,32,21,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:#fff;border-radius:0;padding:12px 4px 10px;opacity:.6;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button svg{width:22px;height:22px;pointer-events:none}
+nav button.on{opacity:1;color:var(--lime)}
+canvas{width:100%;height:auto;border-radius:12px;display:block;margin:4px 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal .box{background:#0e3b28;border:1px solid var(--line);border-radius:18px;padding:16px;width:100%;max-width:420px;max-height:88vh;overflow:auto}
+.pl{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.mrow{border-top:1px solid var(--line);padding:10px 0}
+.mrow .mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700;font-size:13px}
+.empty{text-align:center;padding:26px 10px}
+.empty img{height:80px;opacity:.9;margin-bottom:10px}
+#busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:10;overflow:hidden;display:none}
+#busy.on{display:block}
+#busy:after{content:'';position:absolute;top:0;bottom:0;width:40%;background:var(--lime);animation:busy 1s ease-in-out infinite}
+@keyframes busy{from{left:-40%}to{left:100%}}
+body.pink{--bg:#4b0f31;--card:#6d1a49;background:radial-gradient(1200px 500px at 50% -10%,#8a2160 0%,var(--bg) 60%) fixed}
+body.pink nav{background:rgba(58,11,38,.96)}
+body.pink .modal .box{background:#6d1a49}
+button.big{display:block;width:100%;padding:16px;font-size:17px;border-radius:14px;margin-top:10px}
+.lnk{background:none;color:#fff;opacity:.75;text-decoration:underline;font-weight:400;font-size:14px;padding:10px;display:block;margin:12px auto 0}
+.hello{font-size:22px;font-weight:700;margin-bottom:4px}
+.step{text-align:center;padding:22px 16px}
+.step h2{justify-content:center;font-size:21px;margin-bottom:6px}
+.step input{font-size:17px;padding:14px;margin-top:14px;text-align:center}
+.pv{width:96px;height:96px;margin:14px auto 0;font-size:26px}
+nav button[data-n]::after{content:attr(data-n);position:absolute;margin-left:22px;margin-top:-4px;background:#ff2d87;color:#fff;border-radius:99px;font-size:10px;padding:1px 6px;font-weight:700}
+.ok{background:rgba(205,255,8,.16);border:1px solid var(--lime);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+</style><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Chicas Tenis">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Inscripción y sorteo semanal del grupo de tenis SHA">
+<script>window.API_URL="https://script.google.com/macros/s/AKfycbz3SXQDCh5IzH5IgzX385d96D4zwKNX-x-h0XKi2zD_u00_iSzXCU8H6od1qxEATK5Yjw/exec";window.APP_VERSION="1553b4a357";window.APP_ENV="chicas";</script>
+</head><body class="pink">
+<div id="busy"></div>
+<header><div id="logo"></div><div><div class="kick">Sociedad Hebraica Argentina</div><h1>CHICAS DE TENIS</h1><div class="sub" id="sub">Cargando…</div></div></header>
+<div class="wrap" id="app"></div>
+<nav id="nav"><button data-t="reg" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Anotarme</button><button data-t="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></svg>Sorteo</button><button data-t="adm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Admin</button></nav>
+<script>
+/* Renderer de flyers (canvas 1080x1500). Sin dependencias. */
+(function (root) {
+  var W = 1080, H = 1500;
+  var LIME = '#cdff08', CREAM = '#faf5eb', PINK = '#ff69b4';
+  var THEMES = {
+    clay:  { top: '#ba5c38', bot: '#9c492b', dark: '#5a2a16' },
+    grass: { top: '#2a703a', bot: '#215a2e', dark: '#12301a' },
+    blue:  { top: '#1c62a8', bot: '#164e86', dark: '#0a2646' }
+  };
+  var FD = "'Big Shoulders Display','Big Shoulders','Oswald','Arial Narrow',sans-serif";
+  var FI = "'Instrument Sans','Helvetica Neue',Arial,sans-serif";
+  var INVITADO = 'Invitado a conseguir';
+  var FEM = false;   // grupos en femenino: se muestra 'Invitada a conseguir' (el dato guardado no cambia)
+
+  function rgba(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function font(wt, size, fam) { return wt + ' ' + size + 'px ' + fam; }
+  function tw(c, txt, f) { c.font = f; return c.measureText(txt).width; }
+  function text(c, txt, x, y, f, fill) {
+    c.font = f; c.fillStyle = fill; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x, y);
+  }
+  function rrect(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+  function line(c, x1, y1, x2, y2, col, w) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+
+  function background(c, th) {
+    c.fillStyle = th.top; c.fillRect(0, 0, W, H / 2);
+    c.fillStyle = th.bot; c.fillRect(0, H / 2, W, H / 2);
+  }
+  function ball(c, cx, cy, r) {
+    c.save(); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.clip();
+    c.fillStyle = LIME; c.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    c.strokeStyle = '#96be00'; c.lineWidth = r * 0.09;
+    [-1, 1].forEach(function (s) { c.beginPath(); c.arc(cx + s * r * 1.15, cy, r * 0.95, 0, 7); c.stroke(); });
+    c.restore();
+  }
+  function frame(c, title) {
+    c.strokeStyle = CREAM; c.lineWidth = 3; c.strokeRect(42, 42, W - 84, H - 84);
+    if (frame.logo) {
+      var lh = 78, lw = frame.logo.width * lh / frame.logo.height;
+      c.drawImage(frame.logo, W / 2 - lw / 2, 50, lw, lh);
+    } else text(c, 'Sorteo de Partidos · Armando Partidos', W / 2, 84, font(400, 28, FI), '#fff');
+    var size = 108;
+    while (tw(c, title, font(700, size, FD)) > 760 && size > 40) size -= 4;
+    if (frame.logo && size > 96) size = 96;
+    text(c, title, W / 2, opts_logo() ? 192 : 172, font(700, size, FD), LIME);
+    ball(c, 42, opts_logo() ? 192 : 172, 34); ball(c, W - 42, opts_logo() ? 192 : 172, 34);
+  }
+  function opts_logo() { return !!frame.logo; }
+  function courtLines(c, x0, y0, x1, y1, net, svc, alley, center) {
+    var A = rgba(CREAM, 0.92), So = rgba(CREAM, 0.47), ins = alley ? 36 : 0, sx0 = x0 + ins, sx1 = x1 - ins;
+    c.strokeStyle = A; c.lineWidth = 4; c.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    if (alley) { line(c, sx0, y0, sx0, y1, So, 3); line(c, sx1, y0, sx1, y1, So, 3); }
+    line(c, x0, net, x1, net, A, 7);
+    line(c, sx0, net - svc, sx1, net - svc, So, 3); line(c, sx0, net + svc, sx1, net + svc, So, 3);
+    var cx = (x0 + x1) / 2;
+    if (center) line(c, cx, net - svc, cx, net + svc, So, 3);
+    line(c, cx, y0, cx, y0 + 14, A, 3); line(c, cx, y1, cx, y1 - 14, A, 3);
+  }
+  function vs(c, cx, cy, th) {
+    c.fillStyle = LIME; rrect(c, cx - 44, cy - 35, 88, 70, 14); c.fill();
+    text(c, 'VS', cx, cy + 1, font(700, 52, FD), th.dark);
+  }
+
+  // --- avatares ---
+  function avatarImg(opts, name) { return opts.photos && opts.photos[name] ? opts.photos[name] : null; }
+  function drawAvatar(c, opts, name, cx, cy, d, border, ring) {
+    var rOuter = d / 2 + border;
+    if (ring) { c.strokeStyle = PINK; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, rOuter + 5.5, 0, 7); c.stroke(); }
+    c.fillStyle = LIME; c.beginPath(); c.arc(cx, cy, rOuter, 0, 7); c.fill();
+    c.save(); c.beginPath(); c.arc(cx, cy, d / 2 - d * 0.012, 0, 7); c.clip();
+    var img = avatarImg(opts, name);
+    if (img) {
+      var s = Math.min(img.width, img.height), sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+      c.drawImage(img, sx, sy, s, s, cx - d / 2, cy - d / 2, d, d);
+    } else {
+      c.fillStyle = '#e1e4e8'; c.fillRect(cx - d / 2, cy - d / 2, d, d);
+      var ini = name.indexOf('Invitado') === 0 ? '?' : name.split(' ').slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
+      text(c, ini, cx, cy + 2, font(700, d * 0.38, FI), '#464e5a');
+    }
+    c.restore();
+  }
+  function nameLines(c, n, maxw, size) {
+    if (n === INVITADO) return { lines: [FEM ? 'Invitada' : 'Invitado', 'a conseguir'], size: size };
+    for (;;) {
+      var f = font(700, size, FI);
+      if (tw(c, n, f) <= maxw) return { lines: [n], size: size };
+      var i = n.lastIndexOf(' ');
+      if (i > 0) { var a = n.slice(0, i), b = n.slice(i + 1); if (tw(c, a, f) <= maxw && tw(c, b, f) <= maxw) return { lines: [a, b], size: size }; }
+      size -= 1; if (size < 12) return { lines: [n], size: 12 };
+    }
+  }
+  function putPlayer(c, opts, name, cx, yTop, d, border, maxw, reserva, size) {
+    var full = d + 2 * border + 16, tot = d + 2 * border + (reserva ? 16 : 0);
+    drawAvatar(c, opts, name, cx, yTop + (full - tot) / 2 + tot / 2, d, border, reserva);
+    var nl = nameLines(c, name, maxw, size), y = yTop + full + 6;
+    nl.lines.forEach(function (l) { text(c, l, cx, y + nl.size * 0.62, font(700, nl.size, FI), '#fff'); y += nl.size * 1.2; });
+    if (reserva) {
+      var pf = font(700, 16, FI), w = tw(c, 'RESERVA', pf) + 26;
+      c.fillStyle = PINK; rrect(c, cx - w / 2, y + 3, w, 24, 12); c.fill();
+      text(c, 'RESERVA', cx, y + 15.5, pf, '#fff');
+    }
+  }
+  function footer(c, opts, name, yDiv) {
+    line(c, 90, yDiv, W - 90, yDiv, rgba(CREAM, 0.8), 2);
+    c.save(); if ('letterSpacing' in c) c.letterSpacing = '5px';
+    text(c, 'DESCANSA ESTA SEMANA', W / 2, yDiv + 24, font(400, 21, FI), CREAM); c.restore();
+    var dd = 72, bd = 3, tot = dd + 2 * bd, nf = font(700, 32, FI), nw = tw(c, name, nf), gap = 18;
+    var total = tot + gap + nw, x = W / 2 - total / 2, cy = yDiv + 82;
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(x + tot / 2, cy, tot / 2, 0, 7); c.fill();
+    c.save(); c.beginPath(); c.arc(x + tot / 2, cy, dd / 2, 0, 7); c.clip();
+    var img = avatarImg(opts, name);
+    if (img) { var s = Math.min(img.width, img.height); c.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, x + bd, cy - dd / 2, dd, dd); }
+    else { c.fillStyle = '#e1e4e8'; c.fillRect(x + bd, cy - dd / 2, dd, dd); text(c, name.split(' ').slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(), x + tot / 2, cy + 1, font(700, 26, FI), '#464e5a'); }
+    c.restore();
+    c.font = nf; c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(name, x + tot + gap, cy + 1);
+  }
+
+  /** result: { label, theme, matches:[{type,a,b,reserva}], descansa:[] } */
+  function render(canvas, result, opts) {
+    opts = opts || {}; FEM = !!opts.fem;
+    canvas.width = W; canvas.height = H;
+    var c = canvas.getContext('2d'), th = THEMES[result.theme] || THEMES.clay;
+    background(c, th); frame.logo = opts.logo || null; frame(c, result.label.toUpperCase());
+    var desc = (result.descansa && result.descansa.length) ? result.descansa[0] : null;
+    var M = result.matches, top = 300, bottom = desc ? 1300 : 1420, net = (top + bottom) / 2, half = (bottom - top) / 2, svc = 0.62 * half;
+    var lf = font(700, 40, FD);
+    if (M.length === 1 && M[0].type === 'D') {
+      var m = M[0]; courtLines(c, 90, top, 990, bottom, net, svc, true, true);
+      text(c, 'PAREJA 1', W / 2, net - svc - 38, font(700, 46, FD), LIME);
+      text(c, 'PAREJA 2', W / 2, net + svc + 38, font(700, 46, FD), LIME);
+      [[m.a, -1], [m.b, 1]].forEach(function (p) {
+        p[0].forEach(function (n, i) { putPlayer(c, opts, n, W / 2 + (i ? 190 : -190), p[1] < 0 ? net - 298 : net + 50, 150, 8, 340, n === m.reserva, 26); });
+      });
+      vs(c, W / 2, net, th);
+    } else {
+      var N = Math.max(1, Math.min(M.length, 3)), cw = N === 3 ? 320 : 480, gap = N === 3 ? 30 : 40;
+      var total = N * cw + (N - 1) * gap, x0 = (W - total) / 2;
+      M.slice(0, 3).forEach(function (m, k) {
+        var cx = x0 + k * (cw + gap) + cw / 2, dbl = m.type === 'D';
+        var lab = 'PARTIDO ' + (k + 1) + (M.length === 1 ? '' : ' · ' + (dbl ? 'DOBLES' : 'SINGLES'));
+        if (M.length > 1) text(c, lab, cx, 262, font(700, N === 3 ? 34 : 40, FD), LIME);
+        courtLines(c, cx - cw / 2, top, cx + cw / 2, bottom, net, svc, dbl, dbl);
+        if (dbl) {
+          var off = N === 3 ? 76 : 112, d = N === 3 ? 100 : 130, bd = N === 3 ? 6 : 7, mw = N === 3 ? 140 : 196, fs = N === 3 ? 20 : 24;
+          [[m.a, -1], [m.b, 1]].forEach(function (p) {
+            p[0].forEach(function (n, i) { putPlayer(c, opts, n, cx + (i ? off : -off), p[1] < 0 ? net - 298 : net + 50, d, bd, mw, n === m.reserva, fs); });
+          });
+        } else {
+          putPlayer(c, opts, m.a, cx, net - 296, 150, 8, 380, m.a === m.reserva, 28);
+          putPlayer(c, opts, m.b, cx, net + 50, 150, 8, 380, m.b === m.reserva, 28);
+        }
+        vs(c, cx, net, th);
+      });
+    }
+    if (desc) footer(c, opts, desc, 1322);
+    return canvas;
+  }
+  root.TennisFlyer = { render: render, THEMES: THEMES, W: W, H: H, INVITADO: INVITADO };
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+(function(){
+var S = { tab:'reg', data:null, me:null, pin:null, err:'', busy:false, modal:null };
+// Datos guardados en el celular. DEV y PROD usan las claves de siempre; otros entornos (dev2) las suyas,
+// porque todos comparten el mismo dominio github.io y si no se pisarían el nombre y el PIN.
+var ENV = window.APP_ENV || '', KP = (ENV && ENV !== 'dev' && ENV !== 'prod') ? 'sha_' + ENV + '_' : 'sha_';
+function lsGet(k){ try { return localStorage.getItem(KP + k); } catch(e){ return null; } }
+function lsSet(k, v){ try { if (v == null) localStorage.removeItem(KP + k); else localStorage.setItem(KP + k, v); } catch(e){} }
+S.me = lsGet('me'); S.pin = lsGet('pin');
+// Llave de este celular (grupos con aprobación): se crea una vez y lo identifica sin contraseñas.
+var TOK = lsGet('tok');
+if (!TOK || !/^[A-Za-z0-9_-]{16,64}$/.test(TOK)) {
+  var rb = new Uint8Array(18), cr = window.crypto || window.msCrypto;
+  if (cr && cr.getRandomValues) cr.getRandomValues(rb); else for (var ri = 0; ri < rb.length; ri++) rb[ri] = Math.floor(Math.random() * 256);
+  TOK = Array.prototype.map.call(rb, function(x){ return 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.charAt(x % 64); }).join('');
+  lsSet('tok', TOK);
+}
+S.ob = null;   // pasos de la bienvenida (grupos con aprobación)
+function G(){ return (S.data && S.data.group) || {}; }
+function W(m, f){ return G().fem ? f : m; }                              // texto en masculino / femenino según el grupo
+var INV = 'Invitado a conseguir';
+function dn(n){ return n === INV ? W(INV, 'Invitada a conseguir') : n; }   // nombre para mostrar
+var app = document.getElementById('app'), sub = document.getElementById('sub');
+
+/* ---------- llamadas al servidor ---------- */
+function call(req, pinOverride){
+  req.pin = pinOverride || S.pin || undefined; req.tok = TOK;
+  return new Promise(function(resolve){
+    if (window.__MOCK_API) { Promise.resolve(window.__MOCK_API(req)).then(resolve); return; }
+    if (window.API_URL) {
+      // Versión web (GitHub Pages): POST text/plain → sin preflight CORS; sin cookies → Google lo trata como anónimo.
+      fetch(window.API_URL, {method:'POST', body:JSON.stringify(req), headers:{'Content-Type':'text/plain;charset=utf-8'}, credentials:'omit', redirect:'follow'})
+        .then(function(r){ return r.text(); })
+        .then(function(t){ try { resolve(JSON.parse(t)); } catch(e) { resolve({ok:false, error:'El servidor respondió algo inesperado. Probá de nuevo en un rato.'}); } })
+        .catch(function(){ resolve({ok:false, error:'Sin conexión. Revisá internet y probá de nuevo.'}); });
+      return;
+    }
+    if (window.google && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(function(e){ resolve({ok:false,error:String(e&&e.message||e)}); }).api(req);
+    } else resolve({ok:false,error:'Sin conexión con el servidor'});
+  });
+}
+var seq = 0, timer = null, lastFetch = 0;
+function accept(r){
+  S.data = r;
+  if (S.pin && !r.isAdmin) { S.pin = null; lsSet('pin', null); }
+  if (r.group && r.group.approval) { S.me = (r.me && r.me.status === 'ok') ? r.me.name : null; if (r.me) S.ob = null; return; }
+  // Si el nombre guardado en este celular ya no existe (lo quitaron), volver a preguntar quién sos.
+  if (S.me && !r.players.some(function(p){ return p.name === S.me; })) { S.me = null; lsSet('me', null); }
+}
+function load(req){
+  // Un pedido a la vez: evita dobles toques (p. ej. "Anotarme" dos veces con conexión lenta).
+  if (S.busy && req) return Promise.resolve();
+  S.busy = true; seq++; lastFetch = Date.now(); render();
+  return call(req || {action:'bootstrap'}).then(function(r){
+    S.busy = false;
+    if (r && r.ok) { accept(r); S.err = ''; }
+    else S.err = (r && r.error) || 'Error';
+    render(); plan();
+  });
+}
+
+/* ---------- actualización automática ----------
+   El sorteo lo hace el servidor en el primer pedido después del cierre. Para que nadie se quede viendo
+   "sorteando…": la app pregunta sola justo a la hora del sorteo, reintenta cada pocos segundos mientras
+   está cerrado sin sortear, y vuelve a preguntar cada vez que el jugador vuelve a la app. */
+function sig(d){ return JSON.stringify([d.status.saturday, d.status.state, d.status.paused, d.status.closeAt, d.drawn, d.turnos, d.regs, d.results, d.players.length, d.isAdmin]); }
+function refresh(){
+  if (S.busy || document.hidden) return;   // oculta: retoma al volver (visibilitychange)
+  var my = seq, prev = S.data; lastFetch = Date.now();
+  call({action:'bootstrap'}).then(function(r){
+    if (my !== seq || S.busy) return;      // mientras tanto hubo una acción del usuario: manda esa
+    if (!r || !r.ok) { clearTimeout(timer); timer = setTimeout(refresh, 15000); return; }
+    var changed = !prev || sig(prev) !== sig(r), justDrawn = prev && !prev.drawn && r.drawn;
+    accept(r);
+    if (justDrawn && S.tab === 'reg') S.tab = 'res';
+    // No redibujar si el admin está escribiendo o hay una ventana abierta (se vería al próximo toque).
+    var ae = document.activeElement, typing = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae);
+    if (changed && !typing && !S.modal) { S.err = ''; render(); }
+    plan();
+  });
+}
+function plan(){
+  clearTimeout(timer); timer = null;
+  if (!S.data) { timer = setTimeout(refresh, 10000); return; }
+  var st = S.data.status, wait;
+  if (st.state === 'open') wait = Math.min(st.closeAt - st.now + 1500, 120000);   // a la hora del sorteo (y cada 2 min, para ver quién se anota)
+  else if (st.state === 'closed' && !st.paused) wait = 4000;                    // sorteando: preguntar seguido
+  else wait = 300000;
+  if (S.data.me && S.data.me.status === 'pending') wait = Math.min(wait, 20000);   // esperando aprobación: se entera sola
+  timer = setTimeout(refresh, Math.max(1000, wait));
+}
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - lastFetch > 10000) refresh(); });
+window.addEventListener('pageshow', function(e){ if (e.persisted) refresh(); });
+window.addEventListener('online', function(){ refresh(); });
+
+/* ---------- helpers ---------- */
+function h(tag, attrs, kids){
+  var e = document.createElement(tag); attrs = attrs || {};
+  Object.keys(attrs).forEach(function(k){
+    if (k === 'class') e.className = attrs[k];
+    else if (k.slice(0,2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else if (k === 'style') e.style.cssText = attrs[k];
+    else if (k === 'disabled') { if (attrs[k]) e.disabled = true; }
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids === undefined ? [] : [].concat(kids)).forEach(function(c){ if (c == null || c === false) return; e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+var DOW = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+function fmt(iso){ var p = iso.split('-'); var d = new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); return DOW[d.getUTCDay()] + ' ' + p[2] + '/' + p[1]; }
+function fmtMs(ms){ var t = new Date(ms - 3*3600e3); var p = function(n){return (n<10?'0':'')+n}; return DOW[t.getUTCDay()] + ' ' + p(t.getUTCDate()) + '/' + p(t.getUTCMonth()+1) + ' ' + p(t.getUTCHours()) + ':' + p(t.getUTCMinutes()); }
+function addDays(iso,n){ var p = iso.split('-'); return new Date(Date.UTC(+p[0],+p[1]-1,+p[2]) + n*86400000).toISOString().slice(0,10); }
+function turnoDate(key){ var s = S.data.status.saturday, d = S.data.turnoDefs[key].day; if (key === 'LUN') return (S.data.turnos.LUN && S.data.turnos.LUN.date) || addDays(s,2); return d === 'SAB' ? s : addDays(s,1); }
+var MES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'], DOWL = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+function turnoHead(label, theme, iso, sub){
+  var p = iso.split('-'), dd = new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));
+  return h('div', {class:'th ' + (theme || 'clay')}, [h('div', {class:'tt'}, [h('div', {class:'ttl'}, label.toUpperCase()), sub ? h('div', {class:'cnt'}, sub) : null]),
+    h('div', {class:'dt'}, [h('span', {}, DOWL[dd.getUTCDay()]), h('b', {}, String(+p[2])), h('span', {}, MES[+p[1]-1])])]);
+}
+function avatar(name, size){
+  var ph = S.data.photos[name], a = h('div', {class:'av', style: size ? 'width:'+size+'px;height:'+size+'px' : ''});
+  if (ph) a.style.backgroundImage = 'url(' + ph + ')';
+  else a.textContent = name === INV ? '?' : name.split(' ').slice(0,2).map(function(w){return w[0]}).join('').toUpperCase();
+  return a;
+}
+function resizePhoto(file){
+  return new Promise(function(resolve){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var im = new Image();
+      im.onload = function(){
+        var s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 120;
+        c.getContext('2d').drawImage(im, (im.width-s)/2, (im.height-s)/2, s, s, 0, 0, 120, 120);
+        var q = 0.7, u = c.toDataURL('image/jpeg', q);
+        while (u.length > 8000 && q > 0.2) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+        resolve(u);
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function resizeLogo(file){
+  return new Promise(function(resolve){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var im = new Image();
+      im.onload = function(){
+        var hgt = 120, u;
+        for (;;) {
+          var c = document.createElement('canvas'), w = Math.round(im.width * hgt / im.height); c.width = w; c.height = hgt;
+          c.getContext('2d').drawImage(im, 0, 0, w, hgt); u = c.toDataURL('image/png');
+          if (u.length > 8800) { var q = c.toDataURL('image/webp', 0.8); if (q.indexOf('image/webp') > 0 && q.length < u.length) u = q; }
+          if (u.length <= 8800 || hgt < 40) break; hgt = Math.round(hgt * 0.85);
+        }
+        resolve(u);
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function can(){ var st = S.data.status; return S.data.isAdmin || st.state === 'open'; }
+function hasResult(key){ return S.data.results.some(function(r){ return r.turno === key; }); }
+// Admin: reiniciar / sortear un turno puntual
+function resetTurnoBtn(key, label){
+  return h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Reiniciar ' + label + '? Borra ' + W('inscriptos', 'inscriptas') + ' y partidos de ese turno. Después anotás de nuevo y tocás "Sortear este turno".\n\nTip: para sumar a alguien que faltó no hace falta reiniciar: ' + W('anotalo', 'anotala') + ' y tocá "Re-sortear este turno".')) load({action:'resetTurno', turno:key}); }}, 'Reiniciar este turno');
+}
+function drawTurnoBtn(key, label){
+  var redo = hasResult(key);
+  return h('button', {class: redo ? 'sec sm' : 'sm', onclick:function(){
+    if (redo && !confirm('¿Re-sortear ' + label + '? Cambian sus partidos (los otros turnos quedan igual) y hay que compartir ese flyer de nuevo.')) return;
+    load({action:'drawTurno', turno:key}).then(function(){ if (S.data && S.data.drawn && !S.err) { S.tab = 'res'; render(); } }); }}, redo ? 'Re-sortear este turno' : 'Sortear este turno');
+}
+var DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+function p2(n){ return (n < 10 ? '0' : '') + n; }
+
+/* ---------- pantallas ---------- */
+/* Bienvenida: un paso por pantalla. Sin contraseñas: el celular queda reconocido con su llave (TOK). */
+function goAdm(){ S.tab = 'adm'; S.ob = null; render(); }
+function stepCard(kids){ return h('div', {class:'card step'}, kids); }
+function viewWelcome(){
+  var d = S.data, me = d.me, ob = S.ob || {step:'start'};
+  var set = function(o){ S.ob = o; S.err = ''; render(); };
+  if (me && me.status === 'pending') {
+    var msg = 'Hola! Me sumé a ' + (d.group.name || 'la app') + (me.isNew ? ' como ' : ' (celular nuevo) como ') + me.name + '. ¿Me aprobás?';
+    return stepCard([d.logo ? h('img', {src:d.logo, style:'height:64px;margin-bottom:8px'}) : null, h('h2', {}, '¡Listo, ' + me.name.split(' ')[0] + '!'),
+      h('div', {class:'muted', style:'font-size:15px'}, me.isNew ? 'Tu alta está esperando que la administradora la apruebe.' : 'Pediste entrar desde este celular. Falta que la administradora lo apruebe.'),
+      h('div', {class:'ok'}, 'Cuando te aprueben, esta pantalla cambia sola. Podés cerrar la app y volver más tarde.'),
+      h('button', {class:'big', onclick:function(){ window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }}, 'Avisarle por WhatsApp'),
+      h('button', {class:'lnk', onclick:function(){ if (confirm(me.isNew ? '¿Borrar tu alta y empezar de nuevo?' : '¿Cancelar el pedido y elegir de nuevo?')) load({action:'forget'}); }}, 'Me equivoqué, empezar de nuevo')]);
+  }
+  if (ob.step === 'name') {
+    var nm = h('input', {placeholder:'Nombre y apellido', autocomplete:'name', maxlength:'40', value: ob.name || ''});
+    var next = function(){ var v = nm.value.trim().replace(/\s+/g, ' '); if (v.length < 3) { S.err = 'Escribí tu nombre y apellido.'; render(); return; } set({step:'photo', name:v}); };
+    nm.addEventListener('keydown', function(e){ if (e.key === 'Enter') next(); });
+    nm.addEventListener('input', function(){ if (S.err) { S.err = ''; var eb = app.querySelector('.err'); if (eb) eb.remove(); } });
+    setTimeout(function(){ try { nm.focus(); } catch(e){} }, 50);
+    return stepCard([h('div', {class:'muted'}, 'Paso 1 de 2'), h('h2', {}, '¿Cómo te llamás?'), h('div', {class:'muted'}, 'Así te van a ver las demás en la lista y en los flyers.'), nm,
+      h('button', {class:'big', onclick:next}, 'Siguiente'), h('button', {class:'lnk', onclick:function(){ set({step:'start'}); }}, 'Volver')]);
+  }
+  if (ob.step === 'photo') {
+    var pv = h('div', {class:'av pv'}); if (ob.photo) pv.style.backgroundImage = 'url(' + ob.photo + ')'; else pv.textContent = ob.name.split(' ').slice(0,2).map(function(w){return w[0]}).join('').toUpperCase();
+    var pick = function(){ var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function(){ if (f.files[0]) resizePhoto(f.files[0]).then(function(u){ set({step:'photo', name:ob.name, photo:u}); }); }; f.click(); };
+    var send = function(ph){ load({action:'join', name:ob.name, photo:ph || undefined}); };
+    return stepCard([h('div', {class:'muted'}, 'Paso 2 de 2'), h('h2', {}, 'Sumá tu foto'), h('div', {class:'muted'}, 'Es opcional: sale en los flyers del sorteo.'), pv,
+      ob.photo ? h('button', {class:'big', onclick:function(){ send(ob.photo); }}, 'Listo, sumarme') : h('button', {class:'big', onclick:pick}, 'Elegir foto'),
+      ob.photo ? h('button', {class:'big sec', onclick:pick}, 'Elegir otra foto') : h('button', {class:'big sec', onclick:function(){ send(null); }}, 'Seguir sin foto'),
+      h('button', {class:'lnk', onclick:function(){ set({step:'name', name:ob.name}); }}, 'Volver')]);
+  }
+  if (ob.step === 'claim') {
+    var box = stepCard([h('h2', {}, '¿Quién sos?'), h('div', {class:'muted', style:'margin-bottom:10px'}, 'Tocá tu nombre. La administradora va a aprobar este celular.')]);
+    if (!d.players.length) box.appendChild(h('div', {class:'muted'}, 'Todavía no hay nadie en la lista. Volvé y tocá "Soy nueva".'));
+    d.players.forEach(function(p){ box.appendChild(h('div', {class:'pl', style:'text-align:left;font-size:16px', onclick:function(){ set({step:'confirm', name:p.name}); }}, [avatar(p.name, 40), p.name])); });
+    box.appendChild(h('button', {class:'lnk', onclick:function(){ set({step:'start'}); }}, 'Volver'));
+    return box;
+  }
+  if (ob.step === 'confirm') {
+    return stepCard([h('div', {class:'av pv', style: d.photos[ob.name] ? 'background-image:url(' + d.photos[ob.name] + ')' : ''}, d.photos[ob.name] ? '' : ob.name.split(' ').slice(0,2).map(function(w){return w[0]}).join('').toUpperCase()),
+      h('h2', {style:'margin-top:12px'}, '¿Sos ' + ob.name + '?'),
+      h('button', {class:'big', onclick:function(){ load({action:'claim', name:ob.name}); }}, 'Sí, soy yo'),
+      h('button', {class:'big sec', onclick:function(){ set({step:'claim'}); }}, 'No, volver')]);
+  }
+  return stepCard([d.logo ? h('img', {src:d.logo, style:'height:72px;margin-bottom:10px'}) : null,
+    h('h2', {}, '¡Hola! Bienvenida'), h('div', {class:'muted', style:'font-size:15px'}, 'Acá te anotás cada semana y ves con quién te toca jugar.'),
+    h('button', {class:'big', onclick:function(){ set({step:'name'}); }}, 'Soy nueva'),
+    h('button', {class:'big sec', onclick:function(){ set({step:'claim'}); }}, 'Ya estaba anotada'),
+    h('button', {class:'lnk', onclick:goAdm}, 'Soy la administradora')]);
+}
+var DPHR = {SAB_AM:'el sábado a la mañana', SAB_PM:'el sábado a la tarde', DOM_AM:'el domingo a la mañana', DOM_PM:'el domingo a la tarde'};
+function anotateTxt(key){ if (key === 'LUN') { var ld = turnoDate('LUN').split('-'); return 'Anotate para el ' + DIAS[new Date(Date.UTC(+ld[0], +ld[1]-1, +ld[2])).getUTCDay()].toLowerCase() + ' ' + (+ld[2]); } return 'Anotate para ' + (DPHR[key] || S.data.turnoDefs[key].label.toLowerCase()); }
+function viewReg(){
+  var d = S.data, st = d.status, root = h('div'), ap = !!G().approval;
+  if (ap && !S.me && !d.isAdmin) return viewWelcome();
+  if (ap && S.me) {
+    var mineAny = Object.keys(d.regs).some(function(k){ return (d.regs[k] || []).indexOf(S.me) >= 0; });
+    root.appendChild(h('div', {class:'row', style:'margin-bottom:12px'}, [avatar(S.me, 44), h('div', {style:'flex:1'}, [h('div', {class:'hello'}, 'Hola, ' + S.me.split(' ')[0] + '!'),
+      h('div', {class:'muted'}, st.state === 'open' ? (mineAny ? 'Ya estás anotada. Podés sumarte a otro turno o bajarte.' : 'Elegí en qué turnos querés jugar esta semana.') : (d.drawn ? 'Ya salió el sorteo: mirá la pestaña Sorteo.' : 'La inscripción de esta semana está cerrada.'))]),
+      h('button', {class:'sec sm', onclick:function(){ var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function(){ if (f.files[0]) resizePhoto(f.files[0]).then(function(ph){ load({action:'setPhoto', name:S.me, photo:ph}); }); }; f.click(); }}, d.photos[S.me] ? 'Cambiar foto' : 'Sumar foto')]));
+  }
+  if (ap && !S.me && d.isAdmin) root.appendChild(h('div', {class:'muted', style:'margin-bottom:10px'}, 'Estás como administradora (sin usuaria en este celular).'));
+  if (!S.me && !ap) return root;
+  if (!ap) root.appendChild(h('div', {class:'row', style:'margin-bottom:10px'}, [avatar(S.me, 34), h('div', {style:'flex:1'}, [h('b', {}, S.me), h('div', {class:'muted'}, 'Con este nombre te anotás')]),
+    h('button', {class:'sec', onclick:function(){ var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function(){ if (f.files[0]) resizePhoto(f.files[0]).then(function(ph){ load({action:'setPhoto', name:S.me, photo:ph}); }); }; f.click(); }}, 'Mi foto'),
+    h('button', {class:'sec', onclick:function(){ S.modal = 'who'; render(); }}, 'Cambiar')]));
+  Object.keys(d.turnoDefs).sort(function(a,b){return d.turnoDefs[a].order - d.turnoDefs[b].order}).forEach(function(key){
+    var t = d.turnos[key] || {}, def = d.turnoDefs[key];
+    if (!t.enabled && !d.isAdmin) return;
+    var list = d.regs[key] || [], mine = list.indexOf(S.me) >= 0;
+    var card = h('div', {class:'card turno'}), body = h('div', {class:'body'});
+    card.appendChild(turnoHead(def.label, def.theme, turnoDate(key), t.enabled ? list.length + (list.length === 1 ? W(' anotado', ' anotada') : W(' anotados', ' anotadas')) : 'No habilitado esta semana'));
+    card.appendChild(body);
+    if (list.length) body.appendChild(h('div', {class:'chips'}, list.map(function(n){ return h('div', {class:'chip'}, [avatar(n), dn(n)]); })));
+    else body.appendChild(h('div', {class:'muted', style:'margin:6px 0'}, 'Todavía no se anotó nadie'));
+    if (t.enabled) {
+      if (!can()) body.appendChild(h('div', {class:'muted', style:'margin-bottom:6px'}, 'Inscripción cerrada para esta semana.'));
+      if (ap) {
+        if (S.me) {
+          if (mine) body.appendChild(h('div', {class:'ok'}, '✓ Estás anotada'));
+          if (can()) body.appendChild(h('button', {class: mine ? 'big sec' : 'big', onclick:function(){ if (!mine || confirm('¿Bajarte de ' + def.label.toLowerCase() + '?')) load({action: mine ? 'unregister' : 'register', turno:key, name:S.me}); }}, mine ? 'Bajarme de este turno' : anotateTxt(key)));
+        }
+      } else body.appendChild(h('button', {disabled: !can(), onclick:function(){ load({action: mine ? 'unregister' : 'register', turno:key, name:S.me}); }}, mine ? 'Bajarme' : 'Anotarme'));
+      if (d.isAdmin) {
+        var sel = h('select', {style:'flex:1'}, [h('option', {value:''}, W('Anotar a otro…', 'Anotar a otra…'))].concat(d.players.filter(function(p){return !p.pending && list.indexOf(p.name)<0}).map(function(p){return h('option', {value:p.name}, p.name)})).concat([h('option', {value:INV}, dn(INV))]));
+        body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [sel, h('button', {class:'sec', onclick:function(){ if (sel.value) load({action:'register', turno:key, name:sel.value}); }}, 'Anotar')]));
+        // Sortear un turno suelto solo con la inscripción cerrada (antes, cerraría la inscripción de todos).
+        body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [resetTurnoBtn(key, def.label), list.length && (d.drawn || st.state !== 'open') ? drawTurnoBtn(key, def.label) : null]));
+        if (list.length) body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, list.map(function(n){ return h('button', {class:'sec', style:'padding:6px 10px;font-size:12px', onclick:function(){ load({action:'unregister', turno:key, name:n}); }}, '✕ ' + dn(n)); })));
+      }
+    }
+    root.appendChild(card);
+  });
+  return root;
+}
+
+var logoImg = null, logoSrc = null;
+function viewRes(){
+  var d = S.data, root = h('div');
+  if (!d.drawn) {
+    var st0 = d.status, msg = st0.state === 'open' ? 'Se hace solo el ' + fmtMs(st0.closeAt) + '. Cuando esté, los flyers aparecen acá para compartir (la pantalla se actualiza sola).'
+      : st0.paused ? 'El admin reinició el sorteo de esta semana: lo vuelve a hacer a mano.' : 'Se está sorteando… esta pantalla se actualiza sola en unos segundos.';
+    root.appendChild(h('div', {class:'card empty'}, [d.logo ? h('img', {src:d.logo}) : null, h('h2', {style:'justify-content:center'}, 'Todavía no hay sorteo'), h('div', {class:'muted'}, msg)]));
+    if (d.isAdmin) root.appendChild(h('button', {onclick:function(){ load({action:'drawNow'}); }}, 'Sortear ahora'));
+    return root;
+  }
+  if (d.isAdmin) root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admin · sorteo'), h('div', {class:'muted', style:'margin-bottom:8px'}, 'Podés re-sortear todo el fin de semana, un partido puntual (debajo de cada flyer) o cambiar jugadores a mano.'),
+    h('button', {class:'danger', style:'margin-top:8px', onclick:function(){ if (confirm('¿REINICIAR toda la semana? Borra todas las inscripciones y todos los partidos, como si no se hubiera sorteado.')) load({action:'resetWeek'}); }}, 'Reiniciar semana (borrar todo)'),
+    h('button', {class:'danger', onclick:function(){ if (confirm('¿Re-sortear TODO el fin de semana? Cambian todos los resultados y hay que compartir los flyers de nuevo.')) load({action:'redraw'}); }}, 'Re-sortear todo el fin de semana')]));
+  // Turnos con anotados pero sin sorteo (p. ej. después de "Reiniciar este turno"): se sortean de a uno.
+  var cards = [];
+  if (d.isAdmin) Object.keys(d.turnoDefs).sort(function(a,b){return d.turnoDefs[a].order - d.turnoDefs[b].order}).forEach(function(key){
+    var t = d.turnos[key] || {}, list = d.regs[key] || [], def = d.turnoDefs[key];
+    if (!t.enabled || hasResult(key) || !list.length) return;
+    var card = h('div', {class:'card turno'}), body = h('div', {class:'body'});
+    card.appendChild(turnoHead(def.label, def.theme, turnoDate(key), list.length + (list.length === 1 ? W(' anotado', ' anotada') : W(' anotados', ' anotadas')) + ' · sin sortear'));
+    card.appendChild(body);
+    body.appendChild(h('div', {class:'chips'}, list.map(function(n){ return h('div', {class:'chip'}, [avatar(n), dn(n)]); }))); body.appendChild(drawTurnoBtn(key, def.label));
+    cards.push({k: turnoDate(key) + def.order, el: card});
+  });
+  var fonts = Promise.all(["700 40px 'Big Shoulders Display'","700 20px 'Instrument Sans'","400 20px 'Instrument Sans'"].map(function(f){ return document.fonts ? document.fonts.load(f) : 0; })).catch(function(){});
+  var photos = {}, loads = Object.keys(d.photos).map(function(n){ return new Promise(function(res){ var i = new Image(); i.onload = function(){ photos[n] = i; res(); }; i.onerror = res; i.src = d.photos[n]; }); });
+  var logoP = new Promise(function(res){ if (!d.logo) return res(); var i = new Image(); i.onload = function(){ logoImg = i; res(); }; i.onerror = res; i.src = d.logo; });
+  d.results.forEach(function(r){
+    var card = h('div', {class:'card turno'}), body = h('div', {class:'body'}), cv = h('canvas', {});
+    card.appendChild(turnoHead(r.label, r.theme, r.date, r.matches.length + (r.matches.length === 1 ? ' partido' : ' partidos')));
+    card.appendChild(body);
+    if (!r.matches.length) body.appendChild(h('div', {class:'muted'}, (r.sinPartido && r.sinPartido.length ? r.sinPartido.join(', ') + ': ' : '') + 'no ' + W('alcanzan jugadores', 'alcanzan jugadoras') + ' para armar partido.'));
+    else {
+      body.appendChild(cv);
+      Promise.all(loads.concat([fonts, logoP])).then(function(){ TennisFlyer.render(cv, r, {photos: photos, logo: d.logo ? logoImg : null, fem: !!G().fem}); });
+      var blobP = function(){ return new Promise(function(res){ cv.toBlob(res, 'image/png'); }); };
+      var fname = 'sorteo_' + r.turno.toLowerCase() + '_' + r.date + '.png';
+      body.appendChild(h('div', {class:'row'}, [
+        h('button', {onclick:function(){ blobP().then(function(b){ var f = new File([b], fname, {type:'image/png'});
+          if (navigator.canShare && navigator.canShare({files:[f]})) navigator.share({files:[f], title:r.label}).catch(function(){});
+          else { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname; a.click(); } }); }}, 'Compartir'),
+        h('button', {class:'sec', onclick:function(){ blobP().then(function(b){ var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname; a.click(); }); }}, 'Descargar')]));
+      if (d.isAdmin) r.matches.forEach(function(m, i){
+        var pl = m.type === 'D' ? m.a.concat(m.b) : [m.a, m.b];
+        var mr = h('div', {class:'mrow'}, [h('div', {class:'mh'}, ['Partido ' + (i+1) + ' · ' + (m.type === 'D' ? 'Dobles' : 'Singles'),
+          h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Quitar el partido ' + (i+1) + '? Se borra de los resultados; ' + W('los jugadores siguen inscriptos.', 'las jugadoras siguen inscriptas.'))) load({action:'resetMatch', turno:r.turno, index:i}); }}, 'Quitar partido'),
+          h('button', {class:'sec sm', onclick:function(){ if (confirm('¿Re-sortear solo el partido ' + (i+1) + '?')) load({action:'redrawMatch', turno:r.turno, index:i}); }}, m.type === 'D' ? 'Re-sortear partido' : 'Re-sortear reserva')]),
+          h('div', {class:'chips'}, pl.map(function(n){ return h('div', {class:'chip', style:'cursor:pointer', onclick:function(){ S.modal = {edit:true, turno:r.turno, index:i, from:n}; render(); }}, [avatar(n), dn(n) + (n === m.reserva ? ' · reserva' : ''), h('span', {style:'opacity:.7'}, '✎')]); }))]);
+        body.appendChild(mr);
+      });
+    }
+    if (d.isAdmin) body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [drawTurnoBtn(r.turno, r.label), resetTurnoBtn(r.turno, r.label)]));
+    (r.notes || []).forEach(function(n){ body.appendChild(h('div', {class:'muted', style:'margin-top:6px'}, 'ℹ︎ ' + (G().fem ? String(n).split(INV).join('Invitada a conseguir').replace('confirmados', 'confirmadas') : n))); });
+    cards.push({k: r.date + d.turnoDefs[r.turno].order, el: card});
+  });
+  // En orden de día y turno, mezclando sorteados y pendientes
+  cards.sort(function(a, b){ return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; }).forEach(function(c){ root.appendChild(c.el); });
+  return root;
+}
+
+function viewAdm(){
+  var d = S.data, root = h('div');
+  if (!d.isAdmin) {
+    var pin = h('input', {type:'password', inputmode:'numeric', placeholder:'PIN de admin'});
+    root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admin'), pin, h('div', {style:'height:8px'}), h('button', {onclick:function(){ S.pin = pin.value; lsSet('pin', S.pin); load(); }}, 'Entrar')]));
+    return root;
+  }
+  var pd = d.pending;
+  if (pd && (pd.players.length || pd.devices.length)) {
+    var pc = h('div', {class:'card'}, [h('h2', {}, 'Para aprobar (' + (pd.players.length + pd.devices.length) + ')'), h('div', {class:'muted', style:'margin-bottom:8px'}, 'Aprobá solo a quien conozcas. Si alguien no es del grupo, rechazalo.')]);
+    pd.players.forEach(function(n){ pc.appendChild(h('div', {class:'mrow'}, [h('div', {class:'row'}, [avatar(n, 40), h('div', {style:'flex:1'}, [h('b', {}, n), h('div', {class:'muted'}, W('Jugador nuevo', 'Jugadora nueva'))])]),
+      h('div', {class:'row', style:'margin-top:8px'}, [h('button', {style:'flex:1', onclick:function(){ load({action:'approve', name:n}); }}, 'Aprobar'), h('button', {class:'danger', style:'flex:1', onclick:function(){ if (confirm('¿Rechazar a ' + n + '? Se borra su alta.')) load({action:'reject', name:n}); }}, 'Rechazar')])])); });
+    pd.devices.forEach(function(x){ pc.appendChild(h('div', {class:'mrow'}, [h('div', {class:'row'}, [avatar(x.name, 40), h('div', {style:'flex:1'}, [h('b', {}, x.name), h('div', {class:'muted'}, 'Quiere entrar desde otro celular' + (x.at ? ' · ' + fmtMs(x.at) : ''))])]),
+      h('div', {class:'row', style:'margin-top:8px'}, [h('button', {style:'flex:1', onclick:function(){ load({action:'approveDevice', dtok:x.tok}); }}, 'Aprobar'), h('button', {class:'danger', style:'flex:1', onclick:function(){ if (confirm('¿Rechazar este celular? ' + x.name + ' sigue en el grupo; solo no entra desde ahí.')) load({action:'rejectDevice', dtok:x.tok}); }}, 'Rechazar')])])); });
+    root.appendChild(pc);
+  }
+  var c = d.counters || {descansos:{},singles:{},reservas:{}};
+  var names = d.players.filter(function(p){return !p.pending}).map(function(p){return p.name}), tb = h('table', {}, [h('tr', {}, [W('Jugador','Jugadora'),'Descansó','Singles','Reservó'].map(function(x){return h('th', {}, x)}))]);
+  names.forEach(function(n){ tb.appendChild(h('tr', {}, [n, String(c.descansos[n]||0), String(c.singles[n]||0), String(c.reservas[n]||0)].map(function(x){return h('td', {}, x)}))); });
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Sorteo'),
+    h('div', {class:'muted', style:'margin-bottom:8px'}, d.drawn ? 'Ya sorteado. Re-sortear reemplaza el resultado.' : 'Se sortea solo al cierre. Podés adelantarlo.'),
+    h('div', {class:'row'}, [h('button', {onclick:function(){ if (!d.drawn) load({action:'drawNow'}); else if (confirm('¿Re-sortear? Cambia los resultados y hay que compartir los flyers de nuevo.')) load({action:'redraw'}); }}, d.drawn ? 'Re-sortear' : 'Sortear ahora'), h('button', {class:'danger', onclick:function(){ if (confirm('¿REINICIAR toda la semana? Borra todas las inscripciones y todos los partidos, como si no se hubiera sorteado.')) load({action:'resetWeek'}); }}, 'Reiniciar semana')])]));
+  // Horario del sorteo automático
+  var st = d.status, sc = st.schedule || {closeDow:3, closeHour:22, closeMin:0};
+  var dsel = h('select', {style:'flex:1'}, [1,2,3,4,5].map(function(i){ var o = h('option', {value:String(i)}, DIAS[i]); if (i === sc.closeDow) o.selected = true; return o; }));
+  var tin = h('input', {type:'time', value: p2(sc.closeHour) + ':' + p2(sc.closeMin), style:'flex:1'});
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Horario del sorteo'),
+    h('div', {class:'muted', style:'margin-bottom:8px'}, 'La inscripción cierra y se sortea sola todas las semanas el ' + DIAS[sc.closeDow].toLowerCase() + ' a las ' + p2(sc.closeHour) + ':' + p2(sc.closeMin) + '. Esta semana: ' + fmtMs(st.closeAt) + '.' + (d.drawMs != null ? ' Último sorteo: ' + (d.drawMs / 1000).toFixed(1).replace('.', ',') + ' s.' : '')),
+    h('div', {class:'row'}, [dsel, tin]), h('div', {style:'height:8px'}),
+    h('button', {onclick:function(){ var m = /^(\d{1,2}):(\d{2})/.exec(tin.value || ''); if (!m) { S.err = 'Elegí una hora'; render(); return; }
+      var txt = DIAS[+dsel.value].toLowerCase() + ' a las ' + p2(+m[1]) + ':' + m[2];
+      if (!confirm('¿Sortear todas las semanas el ' + txt + '? Rige desde esta semana' + (d.drawn ? '' : ' (si ese horario de esta semana ya pasó, se sortea apenas alguien entre)') + '.')) return;
+      load({action:'setSchedule', closeDow:+dsel.value, closeHour:+m[1], closeMin:+m[2]}); }}, 'Guardar horario')]));
+  var tc = h('div', {class:'card'}, [h('h2', {}, 'Turnos de esta semana')]);
+  Object.keys(d.turnoDefs).forEach(function(k){
+    var t = d.turnos[k] || {}, row = h('div', {class:'row', style:'margin:6px 0'}, [h('div', {style:'flex:1'}, d.turnoDefs[k].label + ' · ' + fmt(turnoDate(k))),
+      h('button', {class: t.enabled ? '' : 'sec', onclick:function(){ load({action:'setTurno', turno:k, enabled:!t.enabled}); }}, t.enabled ? 'Habilitado' : 'Habilitar')]);
+    tc.appendChild(row);
+    if (k === 'LUN') { var di = h('input', {type:'date', value: turnoDate('LUN'), style:'margin-bottom:6px'}); di.addEventListener('change', function(){ load({action:'setTurno', turno:'LUN', enabled:!!t.enabled, date:di.value}); }); tc.appendChild(di); }
+  });
+  root.appendChild(tc);
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Contadores'), tb, h('div', {class:'muted', style:'margin-top:6px'}, 'Descansos desde 13/08, singles desde 10/10, reservas desde 07/11. Define a quién le toca.')]));
+  var nn = h('input', {placeholder:'Nombre y apellido'}), nf = h('input', {type:'file', accept:'image/*'}), np = h('input', {placeholder:'WhatsApp (opcional)'});
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, W('Agregar jugador', 'Agregar jugadora')), G().approval ? h('div', {class:'muted', style:'margin-bottom:8px'}, 'Queda aprobada al toque. Desde su celular entra con "Ya estaba anotada" y la aprobás.') : null, nn, h('div',{style:'height:6px'}), np, h('div',{style:'height:6px'}), nf, h('div',{style:'height:8px'}),
+    h('button', {onclick:function(){ var go = function(ph){ load({action:'newPlayer', name:nn.value, phone:np.value, photo:ph}); }; if (nf.files[0]) resizePhoto(nf.files[0]).then(go); else go(null); }}, 'Agregar')]));
+  var rm = h('select', {}, [h('option', {value:''}, W('Quitar jugador…', 'Quitar jugadora…'))].concat(names.map(function(n){return h('option', {value:n}, n)})));
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, W('Quitar jugador', 'Quitar jugadora')), rm, h('div',{style:'height:8px'}), h('button', {class:'danger', onclick:function(){ if (rm.value && confirm('¿Quitar a ' + rm.value + '? Su historial se conserva.')) load({action:'removePlayer', name:rm.value}); }}, 'Quitar')]));
+  var lf = h('input', {type:'file', accept:'image/*'});
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Logo del club'), h('div', {class:'muted', style:'margin-bottom:8px'}, d.logo ? 'Hay un logo cargado. Subí otro para reemplazarlo.' : 'Todavía no hay logo.'), lf, h('div',{style:'height:8px'}),
+    h('button', {onclick:function(){ if (lf.files[0]) resizeLogo(lf.files[0]).then(function(u){ load({action:'setLogo', logo:u}); }); }}, 'Subir logo')]));
+  var np2 = h('input', {type:'password', inputmode:'numeric', placeholder:'Nuevo PIN (4 a 8 números)'}), old = S.pin;
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admins'),
+    d.cfg && d.cfg.defaultPin ? h('div', {class:'err'}, 'Sigue activo el PIN inicial 2026: cambialo con "Cambiar mi PIN".') : null,
+    h('div', {class:'muted', style:'margin-bottom:8px'}, 'Admins con PIN: ' + ((d.cfg && d.cfg.adminCount) || 0)), np2, h('div',{style:'height:6px'}),
+    h('div', {class:'row'}, [
+      h('button', {onclick:function(){ load({action:'addAdmin', newPin:np2.value}); }}, 'Agregar admin'),
+      h('button', {class:'sec', onclick:function(){ var v = np2.value; if (!/^\d{4,8}$/.test(v)) { S.err = 'El PIN debe tener 4 a 8 números'; render(); return; }
+        if (!confirm('¿Reemplazar tu PIN actual por el nuevo? El viejo deja de funcionar.')) return;
+        S.pin = v; lsSet('pin', v);
+        // el servidor valida con el PIN viejo: lo mandamos explícito
+        S.busy = true; render(); call({action:'changePin', newPin:v}, old).then(function(r){ S.busy = false; if (r.ok) { S.data = r; S.err = ''; } else { S.pin = old; lsSet('pin', old); S.err = r.error; } render(); }); }}, 'Cambiar mi PIN')]),
+    h('div',{style:'height:12px'}), h('button', {class:'sec', onclick:function(){ S.pin = null; lsSet('pin', null); load(); }}, 'Salir de admin')]));
+  if (d.storage) root.appendChild(h('div', {class:'muted', style:'text-align:center;margin:4px 0 10px'}, 'Espacio usado: ' + Math.round(d.storage.bytes / 1024) + ' KB de ' + Math.round(d.storage.max / 1024) + ' KB'));
+  return root;
+}
+
+function modal(){
+  if (!S.data) return null;
+  if (G().approval && !(S.modal && S.modal.edit)) return null;
+  if (S.modal && S.modal.edit) {
+    var M = S.modal, res = S.data.results.filter(function(r){ return r.turno === M.turno; })[0], inMatch = {}, where = {};
+    var m = res.matches[M.index]; (m.type === 'D' ? m.a.concat(m.b) : [m.a, m.b]).forEach(function(n){ inMatch[n] = 1; });
+    res.matches.forEach(function(mm, i){ if (i !== M.index) (mm.type === 'D' ? mm.a.concat(mm.b) : [mm.a, mm.b]).forEach(function(n){ where[n] = 'partido ' + (i+1); }); });
+    (res.descansa || []).forEach(function(n){ where[n] = 'descansa'; });
+    var bx = h('div', {class:'box'}, [h('h2', {style:'margin-bottom:4px'}, 'Cambiar a ' + M.from), h('div', {class:'muted', style:'margin-bottom:8px'}, 'Elegí quién lo reemplaza. Si ya juega en otro partido de este turno, se intercambian.')]);
+    var pick = function(to){ S.modal = null; load({action:'editMatch', turno:M.turno, index:M.index, from:M.from, to:to}); };
+    bx.appendChild(h('div', {class:'pl', onclick:function(){ pick('Invitado a conseguir'); }}, [avatar(INV, 34), dn(INV) + W(' (quitarlo)', ' (quitarla)')]));
+    S.data.players.forEach(function(p){ if (inMatch[p.name]) return; bx.appendChild(h('div', {class:'pl', onclick:function(){ pick(p.name); }}, [avatar(p.name, 34), h('div', {style:'flex:1'}, p.name), where[p.name] ? h('span', {class:'muted'}, where[p.name]) : null])); });
+    bx.appendChild(h('div', {style:'height:10px'})); bx.appendChild(h('button', {class:'sec', onclick:function(){ S.modal = null; render(); }}, 'Cancelar'));
+    return h('div', {class:'modal'}, bx);
+  }
+  if (S.modal === 'new') {
+    var nn = h('input', {placeholder:'Nombre y apellido'}), np = h('input', {placeholder:'WhatsApp (opcional)'}), nf = h('input', {type:'file', accept:'image/*'});
+    return h('div', {class:'modal'}, h('div', {class:'box'}, [h('h2', {style:'margin-bottom:10px'}, 'Soy nuevo'), nn, h('div',{style:'height:6px'}), np, h('div',{style:'height:6px'}),
+      h('div', {class:'muted'}, 'Tu foto (se ve en el flyer)'), nf, h('div',{style:'height:10px'}),
+      h('div', {class:'row'}, [h('button', {onclick:function(){ var name = nn.value.trim().replace(/\s+/g,' '); var go = function(ph){ call({action:'newPlayer', name:name, phone:np.value, photo:ph}).then(function(r){ if (r.ok) { S.me = name; lsSet('me', name); S.modal = null; S.data = r; S.err=''; } else S.err = r.error; render(); }); }; if (nf.files[0]) resizePhoto(nf.files[0]).then(go); else go(null); }}, 'Sumarme'),
+        h('button', {class:'sec', onclick:function(){ S.modal = S.me ? null : 'who'; render(); }}, 'Volver')])]));
+  }
+  if (!S.me || S.modal === 'who') {
+    var box = h('div', {class:'box'}, [h('h2', {style:'margin-bottom:10px'}, '¿Quién sos?')]);
+    S.data.players.forEach(function(p){ box.appendChild(h('div', {class:'pl', onclick:function(){ S.me = p.name; lsSet('me', p.name); S.modal = null; render(); }}, [avatar(p.name, 34), p.name])); });
+    box.appendChild(h('div', {style:'height:10px'})); box.appendChild(h('button', {class:'sec', onclick:function(){ S.modal = 'new'; render(); }}, 'Soy nuevo, quiero sumarme'));
+    if (S.me) box.appendChild(h('button', {class:'sec', style:'margin-left:8px', onclick:function(){ S.modal = null; render(); }}, 'Cerrar'));
+    return h('div', {class:'modal'}, box);
+  }
+  return null;
+}
+
+function render(){
+  document.getElementById('busy').classList.toggle('on', !!S.busy);
+  var lg = document.getElementById('logo'); if (S.data && S.data.logo) { if (!lg.firstChild || lg.firstChild.src !== S.data.logo) { lg.innerHTML = ''; var li = new Image(); li.src = S.data.logo; lg.appendChild(li); } } else if (lg.firstChild) lg.innerHTML = '';
+  Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function(b){ b.classList.toggle('on', b.dataset.t === S.tab); });
+  app.innerHTML = '';
+  if (S.err) app.appendChild(h('div', {class:'err'}, S.err));
+  if (!S.data) { if (S.busy) app.appendChild(h('div', {class:'muted'}, 'Cargando…')); return; }
+  var gr = G();
+  document.body.classList.toggle('pink', gr.theme === 'pink');
+  if (gr.title) { var h1 = document.querySelector('header h1'); if (h1 && h1.textContent !== gr.title) h1.textContent = gr.title; }
+  var npend = S.data.pending ? S.data.pending.players.length + S.data.pending.devices.length : 0, admB = document.querySelector('#nav [data-t=adm]');
+  if (npend) admB.setAttribute('data-n', String(npend)); else admB.removeAttribute('data-n');
+  var st = S.data.status;
+  var closeTxt = st.state === 'open' ? 'Cierra ' + fmtMs(st.closeAt) : (st.state === 'closed' ? (st.paused ? 'Inscripción cerrada' : 'Inscripción cerrada: sorteando…') : 'Sorteo realizado');
+  sub.textContent = 'Fin de semana del ' + fmt(st.saturday) + ' · ' + closeTxt;
+  app.appendChild(S.tab === 'reg' ? viewReg() : S.tab === 'res' ? viewRes() : viewAdm());
+  var m = modal(); if (m) app.appendChild(m);
+}
+document.getElementById('nav').addEventListener('click', function(e){ var t = e.target.dataset && e.target.dataset.t; if (t) { S.tab = t; render(); } });
+load();
+})();
+</script><script>
+/* Invitación a instalar la app en el celular (solo versión web). */
+(function () {
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  if (standalone) return;
+  var KEY = 'sha_install_hidden', hidden = false;
+  try { hidden = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  function box(html, onOk) {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:78px;z-index:8;max-width:536px;margin:0 auto;background:#cdff08;color:#0a3d24;border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:14px;display:flex;gap:10px;align-items:center';
+    d.innerHTML = '<img src="icons/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px;flex:none"><div style="flex:1">' + html + '</div>';
+    if (onOk) { var b = document.createElement('button'); b.textContent = 'Instalar'; b.style.cssText = 'background:#0a3d24;color:#cdff08;padding:9px 14px'; b.onclick = function () { onOk(); d.remove(); }; d.appendChild(b); }
+    var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Cerrar');
+    x.style.cssText = 'background:none;color:#0a3d24;padding:6px 8px';
+    x.onclick = function () { d.remove(); try { localStorage.setItem(KEY, '1'); } catch (e) {} };
+    d.appendChild(x); document.body.appendChild(d);
+  }
+  // Android / Chrome / Edge: el navegador avisa que se puede instalar.
+  window.addEventListener('beforeinstallprompt', function (ev) {
+    ev.preventDefault(); if (hidden) return;
+    box('<b>Tené la app en tu celular</b><br>Un toque y entrás directo a anotarte.', function () { ev.prompt(); });
+  });
+  // iPhone / iPad (Safari): no hay botón automático, se explica cómo.
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !hidden) window.addEventListener('load', function () {
+    box('<b>Tené la app en tu iPhone</b><br>En Safari tocá <b>Compartir</b> (cuadrado con flecha ↑) y después <b>“Agregar a inicio”</b>.');
+  });
+})();
+
+</script>
+</body></html>

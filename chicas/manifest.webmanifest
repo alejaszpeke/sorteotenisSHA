@@ -1,0 +1,32 @@
+{
+  "name": "Chicas de tenis",
+  "short_name": "Chicas Tenis",
+  "description": "Inscripción y sorteo semanal del grupo de tenis SHA",
+  "lang": "es-AR",
+  "start_url": "./?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#4b0f31",
+  "theme_color": "#4b0f31",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
