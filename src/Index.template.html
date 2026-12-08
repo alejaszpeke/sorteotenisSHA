@@ -73,7 +73,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;t
 <script>
 (function(){
 var S = { tab:'reg', data:null, me:null, pin:null, err:'', busy:false, modal:null };
-try { S.me = localStorage.getItem('sha_me'); S.pin = localStorage.getItem('sha_pin'); } catch(e){}
+// Datos guardados en el celular. DEV y PROD usan las claves de siempre; otros entornos (dev2) las suyas,
+// porque todos comparten el mismo dominio github.io y si no se pisarían el nombre y el PIN.
+var ENV = window.APP_ENV || '', KP = (ENV && ENV !== 'dev' && ENV !== 'prod') ? 'sha_' + ENV + '_' : 'sha_';
+function lsGet(k){ try { return localStorage.getItem(KP + k); } catch(e){ return null; } }
+function lsSet(k, v){ try { if (v == null) localStorage.removeItem(KP + k); else localStorage.setItem(KP + k, v); } catch(e){} }
+S.me = lsGet('me'); S.pin = lsGet('pin');
 var app = document.getElementById('app'), sub = document.getElementById('sub');
 
 /* ---------- llamadas al servidor ---------- */
@@ -94,22 +99,57 @@ function call(req, pinOverride){
     } else resolve({ok:false,error:'Sin conexión con el servidor'});
   });
 }
+var seq = 0, timer = null, lastFetch = 0;
+function accept(r){
+  S.data = r;
+  if (S.pin && !r.isAdmin) { S.pin = null; lsSet('pin', null); }
+  // Si el nombre guardado en este celular ya no existe (lo quitaron), volver a preguntar quién sos.
+  if (S.me && !r.players.some(function(p){ return p.name === S.me; })) { S.me = null; lsSet('me', null); }
+}
 function load(req){
   // Un pedido a la vez: evita dobles toques (p. ej. "Anotarme" dos veces con conexión lenta).
   if (S.busy && req) return Promise.resolve();
-  S.busy = true; render();
+  S.busy = true; seq++; lastFetch = Date.now(); render();
   return call(req || {action:'bootstrap'}).then(function(r){
     S.busy = false;
-    if (r && r.ok) {
-      S.data = r; S.err = '';
-      if (S.pin && !r.isAdmin) { S.pin = null; try{localStorage.removeItem('sha_pin')}catch(e){} }
-      // Si el nombre guardado en este celular ya no existe (lo quitaron), volver a preguntar quién sos.
-      if (S.me && !r.players.some(function(p){ return p.name === S.me; })) { S.me = null; try{localStorage.removeItem('sha_me')}catch(e){} }
-    }
+    if (r && r.ok) { accept(r); S.err = ''; }
     else S.err = (r && r.error) || 'Error';
-    render();
+    render(); plan();
   });
 }
+
+/* ---------- actualización automática ----------
+   El sorteo lo hace el servidor en el primer pedido después del cierre. Para que nadie se quede viendo
+   "sorteando…": la app pregunta sola justo a la hora del sorteo, reintenta cada pocos segundos mientras
+   está cerrado sin sortear, y vuelve a preguntar cada vez que el jugador vuelve a la app. */
+function sig(d){ return JSON.stringify([d.status.saturday, d.status.state, d.status.paused, d.status.closeAt, d.drawn, d.turnos, d.regs, d.results, d.players.length, d.isAdmin]); }
+function refresh(){
+  if (S.busy || document.hidden) return;   // oculta: retoma al volver (visibilitychange)
+  var my = seq, prev = S.data; lastFetch = Date.now();
+  call({action:'bootstrap'}).then(function(r){
+    if (my !== seq || S.busy) return;      // mientras tanto hubo una acción del usuario: manda esa
+    if (!r || !r.ok) { clearTimeout(timer); timer = setTimeout(refresh, 15000); return; }
+    var changed = !prev || sig(prev) !== sig(r), justDrawn = prev && !prev.drawn && r.drawn;
+    accept(r);
+    if (justDrawn && S.tab === 'reg') S.tab = 'res';
+    // No redibujar si el admin está escribiendo o hay una ventana abierta (se vería al próximo toque).
+    var ae = document.activeElement, typing = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae);
+    if (changed && !typing && !S.modal) { S.err = ''; render(); }
+    plan();
+  });
+}
+function plan(){
+  clearTimeout(timer); timer = null;
+  if (!S.data) { timer = setTimeout(refresh, 10000); return; }
+  var st = S.data.status, wait;
+  if (st.state === 'open') wait = Math.min(st.closeAt - st.now + 1500, 120000);   // a la hora del sorteo (y cada 2 min, para ver quién se anota)
+  else if (st.state === 'closed' && !st.paused) wait = 4000;                    // sorteando: preguntar seguido
+  else wait = 300000;
+  timer = setTimeout(refresh, Math.max(1000, wait));
+}
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - lastFetch > 10000) refresh(); });
+window.addEventListener('pageshow', function(e){ if (e.persisted) refresh(); });
+window.addEventListener('online', function(){ refresh(); });
 
 /* ---------- helpers ---------- */
 function h(tag, attrs, kids){
@@ -179,12 +219,23 @@ function resizeLogo(file){
   });
 }
 function can(){ var st = S.data.status; return S.data.isAdmin || st.state === 'open'; }
+function hasResult(key){ return S.data.results.some(function(r){ return r.turno === key; }); }
+// Admin: reiniciar / sortear un turno puntual
+function resetTurnoBtn(key, label){
+  return h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Reiniciar ' + label + '? Borra inscriptos y partidos de ese turno. Después anotás de nuevo y tocás "Sortear este turno".\n\nTip: para sumar a alguien que faltó no hace falta reiniciar: anotalo y tocá "Re-sortear este turno".')) load({action:'resetTurno', turno:key}); }}, 'Reiniciar este turno');
+}
+function drawTurnoBtn(key, label){
+  var redo = hasResult(key);
+  return h('button', {class: redo ? 'sec sm' : 'sm', onclick:function(){
+    if (redo && !confirm('¿Re-sortear ' + label + '? Cambian sus partidos (los otros turnos quedan igual) y hay que compartir ese flyer de nuevo.')) return;
+    load({action:'drawTurno', turno:key}).then(function(){ if (S.data && S.data.drawn && !S.err) { S.tab = 'res'; render(); } }); }}, redo ? 'Re-sortear este turno' : 'Sortear este turno');
+}
+var DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+function p2(n){ return (n < 10 ? '0' : '') + n; }
 
 /* ---------- pantallas ---------- */
 function viewReg(){
   var d = S.data, st = d.status, root = h('div');
-  var closeTxt = st.state === 'open' ? 'Cierra ' + fmtMs(st.closeAt) : (st.state === 'closed' ? 'Inscripción cerrada: sorteando…' : 'Sorteo realizado');
-  sub.textContent = 'Fin de semana del ' + fmt(st.saturday) + ' · ' + closeTxt;
   if (!S.me) return root;
   root.appendChild(h('div', {class:'row', style:'margin-bottom:10px'}, [avatar(S.me, 34), h('div', {style:'flex:1'}, [h('b', {}, S.me), h('div', {class:'muted'}, 'Con este nombre te anotás')]),
     h('button', {class:'sec', onclick:function(){ var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function(){ if (f.files[0]) resizePhoto(f.files[0]).then(function(ph){ load({action:'setPhoto', name:S.me, photo:ph}); }); }; f.click(); }}, 'Mi foto'),
@@ -204,7 +255,8 @@ function viewReg(){
       if (d.isAdmin) {
         var sel = h('select', {style:'flex:1'}, [h('option', {value:''}, 'Anotar a otro…')].concat(d.players.filter(function(p){return list.indexOf(p.name)<0}).map(function(p){return h('option', {value:p.name}, p.name)})).concat([h('option', {value:'Invitado a conseguir'}, 'Invitado a conseguir')]));
         body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [sel, h('button', {class:'sec', onclick:function(){ if (sel.value) load({action:'register', turno:key, name:sel.value}); }}, 'Anotar')]));
-        body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Reiniciar ' + def.label + '? Borra inscriptos y partidos de ese turno.')) load({action:'resetTurno', turno:key}); }}, 'Reiniciar este turno')]));
+        // Sortear un turno suelto solo con la inscripción cerrada (antes, cerraría la inscripción de todos).
+        body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [resetTurnoBtn(key, def.label), list.length && (d.drawn || st.state !== 'open') ? drawTurnoBtn(key, def.label) : null]));
         if (list.length) body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, list.map(function(n){ return h('button', {class:'sec', style:'padding:6px 10px;font-size:12px', onclick:function(){ load({action:'unregister', turno:key, name:n}); }}, '✕ ' + n); })));
       }
     }
@@ -217,13 +269,26 @@ var logoImg = null, logoSrc = null;
 function viewRes(){
   var d = S.data, root = h('div');
   if (!d.drawn) {
-    root.appendChild(h('div', {class:'card empty'}, [d.logo ? h('img', {src:d.logo}) : null, h('h2', {style:'justify-content:center'}, 'Todavía no hay sorteo'), h('div', {class:'muted'}, 'Se hace solo el ' + fmtMs(d.status.closeAt) + '. Cuando esté, los flyers aparecen acá para compartir.')]));
+    var st0 = d.status, msg = st0.state === 'open' ? 'Se hace solo el ' + fmtMs(st0.closeAt) + '. Cuando esté, los flyers aparecen acá para compartir (la pantalla se actualiza sola).'
+      : st0.paused ? 'El admin reinició el sorteo de esta semana: lo vuelve a hacer a mano.' : 'Se está sorteando… esta pantalla se actualiza sola en unos segundos.';
+    root.appendChild(h('div', {class:'card empty'}, [d.logo ? h('img', {src:d.logo}) : null, h('h2', {style:'justify-content:center'}, 'Todavía no hay sorteo'), h('div', {class:'muted'}, msg)]));
     if (d.isAdmin) root.appendChild(h('button', {onclick:function(){ load({action:'drawNow'}); }}, 'Sortear ahora'));
     return root;
   }
   if (d.isAdmin) root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admin · sorteo'), h('div', {class:'muted', style:'margin-bottom:8px'}, 'Podés re-sortear todo el fin de semana, un partido puntual (debajo de cada flyer) o cambiar jugadores a mano.'),
     h('button', {class:'danger', style:'margin-top:8px', onclick:function(){ if (confirm('¿REINICIAR toda la semana? Borra todas las inscripciones y todos los partidos, como si no se hubiera sorteado.')) load({action:'resetWeek'}); }}, 'Reiniciar semana (borrar todo)'),
     h('button', {class:'danger', onclick:function(){ if (confirm('¿Re-sortear TODO el fin de semana? Cambian todos los resultados y hay que compartir los flyers de nuevo.')) load({action:'redraw'}); }}, 'Re-sortear todo el fin de semana')]));
+  // Turnos con anotados pero sin sorteo (p. ej. después de "Reiniciar este turno"): se sortean de a uno.
+  var cards = [];
+  if (d.isAdmin) Object.keys(d.turnoDefs).sort(function(a,b){return d.turnoDefs[a].order - d.turnoDefs[b].order}).forEach(function(key){
+    var t = d.turnos[key] || {}, list = d.regs[key] || [], def = d.turnoDefs[key];
+    if (!t.enabled || hasResult(key) || !list.length) return;
+    var card = h('div', {class:'card turno'}), body = h('div', {class:'body'});
+    card.appendChild(turnoHead(def.label, def.theme, turnoDate(key), list.length + (list.length === 1 ? ' anotado' : ' anotados') + ' · sin sortear'));
+    card.appendChild(body);
+    body.appendChild(h('div', {class:'chips'}, list.map(function(n){ return h('div', {class:'chip'}, [avatar(n), n]); }))); body.appendChild(drawTurnoBtn(key, def.label));
+    cards.push({k: turnoDate(key) + def.order, el: card});
+  });
   var fonts = Promise.all(["700 40px 'Big Shoulders Display'","700 20px 'Instrument Sans'","400 20px 'Instrument Sans'"].map(function(f){ return document.fonts ? document.fonts.load(f) : 0; })).catch(function(){});
   var photos = {}, loads = Object.keys(d.photos).map(function(n){ return new Promise(function(res){ var i = new Image(); i.onload = function(){ photos[n] = i; res(); }; i.onerror = res; i.src = d.photos[n]; }); });
   var logoP = new Promise(function(res){ if (!d.logo) return res(); var i = new Image(); i.onload = function(){ logoImg = i; res(); }; i.onerror = res; i.src = d.logo; });
@@ -251,10 +316,12 @@ function viewRes(){
         body.appendChild(mr);
       });
     }
-    if (d.isAdmin) body.appendChild(h('button', {class:'danger sm', style:'margin-top:8px', onclick:function(){ if (confirm('¿Reiniciar ' + r.label + '? Borra inscriptos y partidos de ese turno.')) load({action:'resetTurno', turno:r.turno}); }}, 'Reiniciar este turno'));
+    if (d.isAdmin) body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [drawTurnoBtn(r.turno, r.label), resetTurnoBtn(r.turno, r.label)]));
     (r.notes || []).forEach(function(n){ body.appendChild(h('div', {class:'muted', style:'margin-top:6px'}, 'ℹ︎ ' + n)); });
-    root.appendChild(card);
+    cards.push({k: r.date + d.turnoDefs[r.turno].order, el: card});
   });
+  // En orden de día y turno, mezclando sorteados y pendientes
+  cards.sort(function(a, b){ return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; }).forEach(function(c){ root.appendChild(c.el); });
   return root;
 }
 
@@ -262,7 +329,7 @@ function viewAdm(){
   var d = S.data, root = h('div');
   if (!d.isAdmin) {
     var pin = h('input', {type:'password', inputmode:'numeric', placeholder:'PIN de admin'});
-    root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admin'), pin, h('div', {style:'height:8px'}), h('button', {onclick:function(){ S.pin = pin.value; try{localStorage.setItem('sha_pin', S.pin)}catch(e){} load(); }}, 'Entrar')]));
+    root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admin'), pin, h('div', {style:'height:8px'}), h('button', {onclick:function(){ S.pin = pin.value; lsSet('pin', S.pin); load(); }}, 'Entrar')]));
     return root;
   }
   var c = d.counters || {descansos:{},singles:{},reservas:{}};
@@ -271,6 +338,17 @@ function viewAdm(){
   root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Sorteo'),
     h('div', {class:'muted', style:'margin-bottom:8px'}, d.drawn ? 'Ya sorteado. Re-sortear reemplaza el resultado.' : 'Se sortea solo al cierre. Podés adelantarlo.'),
     h('div', {class:'row'}, [h('button', {onclick:function(){ if (!d.drawn) load({action:'drawNow'}); else if (confirm('¿Re-sortear? Cambia los resultados y hay que compartir los flyers de nuevo.')) load({action:'redraw'}); }}, d.drawn ? 'Re-sortear' : 'Sortear ahora'), h('button', {class:'danger', onclick:function(){ if (confirm('¿REINICIAR toda la semana? Borra todas las inscripciones y todos los partidos, como si no se hubiera sorteado.')) load({action:'resetWeek'}); }}, 'Reiniciar semana')])]));
+  // Horario del sorteo automático
+  var st = d.status, sc = st.schedule || {closeDow:3, closeHour:22, closeMin:0};
+  var dsel = h('select', {style:'flex:1'}, [1,2,3,4,5].map(function(i){ var o = h('option', {value:String(i)}, DIAS[i]); if (i === sc.closeDow) o.selected = true; return o; }));
+  var tin = h('input', {type:'time', value: p2(sc.closeHour) + ':' + p2(sc.closeMin), style:'flex:1'});
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Horario del sorteo'),
+    h('div', {class:'muted', style:'margin-bottom:8px'}, 'La inscripción cierra y se sortea sola todas las semanas el ' + DIAS[sc.closeDow].toLowerCase() + ' a las ' + p2(sc.closeHour) + ':' + p2(sc.closeMin) + '. Esta semana: ' + fmtMs(st.closeAt) + '.' + (d.drawMs != null ? ' Último sorteo: ' + (d.drawMs / 1000).toFixed(1).replace('.', ',') + ' s.' : '')),
+    h('div', {class:'row'}, [dsel, tin]), h('div', {style:'height:8px'}),
+    h('button', {onclick:function(){ var m = /^(\d{1,2}):(\d{2})/.exec(tin.value || ''); if (!m) { S.err = 'Elegí una hora'; render(); return; }
+      var txt = DIAS[+dsel.value].toLowerCase() + ' a las ' + p2(+m[1]) + ':' + m[2];
+      if (!confirm('¿Sortear todas las semanas el ' + txt + '? Rige desde esta semana' + (d.drawn ? '' : ' (si ese horario de esta semana ya pasó, se sortea apenas alguien entre)') + '.')) return;
+      load({action:'setSchedule', closeDow:+dsel.value, closeHour:+m[1], closeMin:+m[2]}); }}, 'Guardar horario')]));
   var tc = h('div', {class:'card'}, [h('h2', {}, 'Turnos de esta semana')]);
   Object.keys(d.turnoDefs).forEach(function(k){
     var t = d.turnos[k] || {}, row = h('div', {class:'row', style:'margin:6px 0'}, [h('div', {style:'flex:1'}, d.turnoDefs[k].label + ' · ' + fmt(turnoDate(k))),
@@ -296,10 +374,10 @@ function viewAdm(){
       h('button', {onclick:function(){ load({action:'addAdmin', newPin:np2.value}); }}, 'Agregar admin'),
       h('button', {class:'sec', onclick:function(){ var v = np2.value; if (!/^\d{4,8}$/.test(v)) { S.err = 'El PIN debe tener 4 a 8 números'; render(); return; }
         if (!confirm('¿Reemplazar tu PIN actual por el nuevo? El viejo deja de funcionar.')) return;
-        S.pin = v; try{localStorage.setItem('sha_pin', v)}catch(e){}
+        S.pin = v; lsSet('pin', v);
         // el servidor valida con el PIN viejo: lo mandamos explícito
-        S.busy = true; render(); call({action:'changePin', newPin:v}, old).then(function(r){ S.busy = false; if (r.ok) { S.data = r; S.err = ''; } else { S.pin = old; try{localStorage.setItem('sha_pin', old)}catch(e){} S.err = r.error; } render(); }); }}, 'Cambiar mi PIN')]),
-    h('div',{style:'height:12px'}), h('button', {class:'sec', onclick:function(){ S.pin = null; try{localStorage.removeItem('sha_pin')}catch(e){} load(); }}, 'Salir de admin')]));
+        S.busy = true; render(); call({action:'changePin', newPin:v}, old).then(function(r){ S.busy = false; if (r.ok) { S.data = r; S.err = ''; } else { S.pin = old; lsSet('pin', old); S.err = r.error; } render(); }); }}, 'Cambiar mi PIN')]),
+    h('div',{style:'height:12px'}), h('button', {class:'sec', onclick:function(){ S.pin = null; lsSet('pin', null); load(); }}, 'Salir de admin')]));
   if (d.storage) root.appendChild(h('div', {class:'muted', style:'text-align:center;margin:4px 0 10px'}, 'Espacio usado: ' + Math.round(d.storage.bytes / 1024) + ' KB de ' + Math.round(d.storage.max / 1024) + ' KB'));
   return root;
 }
@@ -322,12 +400,12 @@ function modal(){
     var nn = h('input', {placeholder:'Nombre y apellido'}), np = h('input', {placeholder:'WhatsApp (opcional)'}), nf = h('input', {type:'file', accept:'image/*'});
     return h('div', {class:'modal'}, h('div', {class:'box'}, [h('h2', {style:'margin-bottom:10px'}, 'Soy nuevo'), nn, h('div',{style:'height:6px'}), np, h('div',{style:'height:6px'}),
       h('div', {class:'muted'}, 'Tu foto (se ve en el flyer)'), nf, h('div',{style:'height:10px'}),
-      h('div', {class:'row'}, [h('button', {onclick:function(){ var name = nn.value.trim().replace(/\s+/g,' '); var go = function(ph){ call({action:'newPlayer', name:name, phone:np.value, photo:ph}).then(function(r){ if (r.ok) { S.me = name; try{localStorage.setItem('sha_me', name)}catch(e){} S.modal = null; S.data = r; S.err=''; } else S.err = r.error; render(); }); }; if (nf.files[0]) resizePhoto(nf.files[0]).then(go); else go(null); }}, 'Sumarme'),
+      h('div', {class:'row'}, [h('button', {onclick:function(){ var name = nn.value.trim().replace(/\s+/g,' '); var go = function(ph){ call({action:'newPlayer', name:name, phone:np.value, photo:ph}).then(function(r){ if (r.ok) { S.me = name; lsSet('me', name); S.modal = null; S.data = r; S.err=''; } else S.err = r.error; render(); }); }; if (nf.files[0]) resizePhoto(nf.files[0]).then(go); else go(null); }}, 'Sumarme'),
         h('button', {class:'sec', onclick:function(){ S.modal = S.me ? null : 'who'; render(); }}, 'Volver')])]));
   }
   if (!S.me || S.modal === 'who') {
     var box = h('div', {class:'box'}, [h('h2', {style:'margin-bottom:10px'}, '¿Quién sos?')]);
-    S.data.players.forEach(function(p){ box.appendChild(h('div', {class:'pl', onclick:function(){ S.me = p.name; try{localStorage.setItem('sha_me', p.name)}catch(e){} S.modal = null; render(); }}, [avatar(p.name, 34), p.name])); });
+    S.data.players.forEach(function(p){ box.appendChild(h('div', {class:'pl', onclick:function(){ S.me = p.name; lsSet('me', p.name); S.modal = null; render(); }}, [avatar(p.name, 34), p.name])); });
     box.appendChild(h('div', {style:'height:10px'})); box.appendChild(h('button', {class:'sec', onclick:function(){ S.modal = 'new'; render(); }}, 'Soy nuevo, quiero sumarme'));
     if (S.me) box.appendChild(h('button', {class:'sec', style:'margin-left:8px', onclick:function(){ S.modal = null; render(); }}, 'Cerrar'));
     return h('div', {class:'modal'}, box);
@@ -342,6 +420,9 @@ function render(){
   app.innerHTML = '';
   if (S.err) app.appendChild(h('div', {class:'err'}, S.err));
   if (!S.data) { if (S.busy) app.appendChild(h('div', {class:'muted'}, 'Cargando…')); return; }
+  var st = S.data.status;
+  var closeTxt = st.state === 'open' ? 'Cierra ' + fmtMs(st.closeAt) : (st.state === 'closed' ? (st.paused ? 'Inscripción cerrada' : 'Inscripción cerrada: sorteando…') : 'Sorteo realizado');
+  sub.textContent = 'Fin de semana del ' + fmt(st.saturday) + ' · ' + closeTxt;
   app.appendChild(S.tab === 'reg' ? viewReg() : S.tab === 'res' ? viewRes() : viewAdm());
   var m = modal(); if (m) app.appendChild(m);
 }

@@ -8,5 +8,10 @@
     "apiUrl": "https://script.google.com/macros/s/AKfycbysO0VVILt14caMsQWBGMCqhpANUR1X7uPo_wIBcdg7lsEy59AqHCDNGj3lr7Ij29joTg/exec",
     "name": "Grupo Tenis SHA (DEV)",
     "shortName": "SHA DEV"
+  },
+  "dev2": {
+    "apiUrl": "https://script.google.com/macros/s/AKfycbyodCX8Yx0_I_nQjKBFxlNJqQdgQoua8lI9oOZLsg4iqUWPdXo-VqGRVh0lCw4RUaHT/exec",
+    "name": "Grupo Tenis SHA (DEV2)",
+    "shortName": "SHA DEV2"
   }
 }

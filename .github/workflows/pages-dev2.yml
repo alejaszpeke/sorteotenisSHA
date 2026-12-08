@@ -1,0 +1,47 @@
+# Publica DEVELOPMENT.V2 en https://alejaszpeke.github.io/sorteotenisSHA/dev2/ (cartel violeta).
+# Solo reemplaza la carpeta dev2/ de la rama gh-pages: NO toca la raíz (prod) ni /dev/.
+# El workflow "Publicar app" (pushes a main/development) también rearma /dev2/ desde development-v2;
+# este solo hace falta para publicar cambios de development-v2 sin tocar lo demás.
+name: Publicar dev2
+
+on:
+  push:
+    branches: [development-v2]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: src }
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: site }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Tests
+        working-directory: src
+        run: npm test
+
+      - name: Build dev2
+        run: |
+          (cd src && node tools/build.js --web dev2)
+          rm -rf site/dev2 && mkdir -p site/dev2 && cp -r src/out/web/dev2/. site/dev2/
+          ls -R site/dev2
+
+      - name: Publicar en gh-pages (solo dev2/)
+        working-directory: site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A dev2
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -q -m "Publicar dev2: development-v2 ${{ github.sha }}"
+          git push origin gh-pages

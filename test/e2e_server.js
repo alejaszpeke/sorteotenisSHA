@@ -17,7 +17,8 @@ const B = require('../apps-script/Code.gs'); const { seed } = require('../apps-s
 const args = process.argv.slice(2), DEV = args.includes('--dev');
 const PORT = +(args[args.indexOf('--port') + 1] || 0) || 8765;
 const AR = (iso, h, mi = 0) => Date.parse(iso + 'T00:00:00Z') + (h + 3) * 3600e3 + mi * 60e3;
-let now; B._setNow(() => new Date(now));
+// El reloj avanza en tiempo real desde la hora fijada con POST /now (así se puede probar el sorteo a la hora exacta).
+let off = 0; B._setNow(() => new Date(Date.now() + off));
 
 function reset() {
   const store = B._memStore(); B._setStore(store); seed();
@@ -25,7 +26,7 @@ function reset() {
   const PH = require('../assets/photos_small.json'); Object.keys(PH).forEach((n) => store.set('photo:' + n, PH[n]));
   store.set('logo', fs.readFileSync(path.join(ROOT, 'assets/logo_b64.txt'), 'utf8').trim());
   store.set('init', 1);
-  now = AR('2026-11-30', 13);
+  off = AR('2026-11-30', 13) - Date.now();
 }
 reset();
 
@@ -58,7 +59,7 @@ http.createServer((q, s) => {
     let out;
     try {
       if (q.url === '/api') out = B.api(JSON.parse(b || '{}'));
-      else if (q.url === '/now') { now = AR(...JSON.parse(b)); out = { ok: true, now }; }
+      else if (q.url === '/now') { off = AR(...JSON.parse(b)) - Date.now(); out = { ok: true, now: Date.now() + off }; }
       else if (q.url === '/tick') out = { r: B.tick() };
       else if (q.url === '/reset') { reset(); out = { ok: true }; }
       else out = { ok: false, error: 'ruta desconocida' };

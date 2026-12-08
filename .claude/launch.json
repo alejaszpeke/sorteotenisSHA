@@ -12,6 +12,12 @@
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
       "runtimeArgs": ["tools/serve.js", "out/web/dev", "8780"],
       "port": 8780
+    },
+    {
+      "name": "web-dev2",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["tools/serve.js", "out/web/dev2", "8781"],
+      "port": 8781
     }
   ]
 }

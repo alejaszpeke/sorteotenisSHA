@@ -28,7 +28,7 @@ Ale Chueke, Ale Sz. (admin, nunca reserva), Alejandro Yusefoff, Ari Perlov, Arie
 
 ## 2. Reglas del sorteo (Engine.gs — no cambiar sin hablar con Aleja)
 - n anotados → d = floor(n/4) dobles; resto 1 = 1 descansa; 2 = singles; 3 = singles + 1 descansa. Menos de 4 → se completa con "Invitado a conseguir" (2 → singles; 0–1 → sin partido).
-- **R1 parejas con memoria:** ventana 28 días, 20.000 muestras, minimiza repetir parejas.
+- **R1 parejas con memoria:** ventana 28 días, 20.000 muestras, minimiza repetir parejas. (`development-v2`: corta antes si ya juntó 300 sorteos sin ninguna pareja repetida —el óptimo—; mismo resultado posible, ~3x más rápido.)
 - **R2 descanso/singles por contador:** descansa/juega singles quien menos lo hizo (descansoSince 2026-08-13, singlesSince 2026-10-10). Nadie descansa 2 veces el mismo fin de semana (si es posible).
 - **R3 reserva:** un responsable por partido = quien menos reservó (reservaSince 2026-11-07). Excluidos: 'Ale Sz.' (noBooking), "Invitado a conseguir", y quien ya reservó ese día (la app de Hebraica no permite 2 reservas el mismo día). Sorteo solo entre confirmados.
 - **Flyer:** 1080×1500 PNG, turno grande en acento amarillo/lima, avatares con borde lima, anillo rosa + "RESERVA" para el responsable, logo SHA, color de cancha por turno.
@@ -50,14 +50,17 @@ assets/                  photos_small.json (10 caras 96px), logo_b64.txt, logo_s
 out/                     (ignorado por git) build DEV
 ```
 ### Git / GitHub
-- Repo: https://github.com/alejaszpeke/sorteotenisSHA. **`main` = lo que está en PROD** (hoy: snapshot V3). **`development` = trabajo en curso.**
+- Repo: https://github.com/alejaszpeke/sorteotenisSHA. **`main` = lo que está en PROD** (hoy: snapshot V3). **`development` = DEV, en uso real por el grupo desde la semana del 5/12** (no tocar sin OK). **`development-v2` = mejoras V2** (sale de `development`; se mergea a `development` solo con confirmación concreta de Aleja).
 - Se trabaja en `development` (o ramas que salen de ahí). A `main` solo se mergea cuando Aleja aprueba la promoción a prod, y en el mismo momento se crea la nueva versión del deployment de prod.
 - Cliente → `google.script.run.api(req)` → `api()` corre `_ensureInit(); tick(); _api(req)` dentro de LockService.
 - **Storage** = `PropertiesService.getScriptProperties` (500 KB total, 9 KB por valor; `set` tira error si >9000 **bytes UTF-8** — en `development`; V3 contaba caracteres). Claves: `players`, `cycle:<YYYY-MM-DD del sábado>`, `hist:<fecha>`, `photo:<nombre>` (≤8000 chars), `logo` (≤8800), `cfg` (adminPins), `init`. En `development`: los `cycle:*` de más de 12 semanas se borran al sortear (el `hist:*` se conserva entero); el admin ve "Espacio usado".
 - **Ciclo:** abre lunes 12:00, cierra miércoles 22:00, termina el lunes siguiente 12:00. Hora fija UTC-3.
 - **Sorteo perezoso:** `tick()` sortea en el primer acceso posterior al cierre si `!c.drawn && !c.noAuto`. Sin triggers.
+- **V2 (`development-v2`), por qué tardaba el automático:** el cálculo dura segundos, pero nadie disparaba el pedido: la app abierta/instalada no volvía a consultar y mostraba "sorteando…" hasta recargar. Arreglo: el cliente consulta solo a la hora del cierre (`closeAt` del servidor), cada 4 s mientras está cerrado sin sortear, cada 2 min con la inscripción abierta, y al volver a la app (`visibilitychange`/`pageshow`/`online`); al salir el sorteo salta a la pestaña Sorteo. Además Script Properties se lee una sola vez por pedido (antes en cada acceso), lock de 30 s y `c.drawMs` (el admin ve cuánto tardó).
+- **V2: horario configurable** (`setSchedule`: `closeDow` 1-5, `closeHour`, `closeMin`, en `cfg`; rige desde el ciclo actual; si la semana estaba en pausa y el horario nuevo no pasó, vuelve el automático). La apertura (lunes 12:00) no cambia.
+- **V2: sortear un turno** (`drawTurno`): sortea/re-sortea solo ese turno con las mismas reglas, contando descansos/reservas/parejas ya sorteados ese finde; los demás turnos no cambian. `resetTurno` después del cierre que deja la semana sin sorteo pone `noAuto` (no se re-sortea todo solo). En la UI el botón aparece con la inscripción cerrada o ya sorteado (antes cerraría la inscripción de todos).
 - **Admin:** PIN por defecto `2026` (**cambiar ya**, `addAdmin` suma PINs). `_canEdit`: un no-admin solo edita si no está sorteado y now < closeAt (causa del "botón que no deja hacer clic" cuando el ciclo ya está cerrado/sorteado).
-- **Acciones de `_api`:** register, unregister, newPlayer, setPhoto (sin PIN), setTurno, removePlayer, drawNow, redraw, resetWeek (limpia todo y pone noAuto), resetTurno, resetMatch (quita el partido; sus jugadores quedan inscriptos, no cuentan como descanso), redrawMatch, editMatch, setLogo, addAdmin, **changePin** (solo `development`: reemplaza el PIN con el que entró el admin; así se da de baja el 2026). Las de reset/redraw/edit/setLogo/addAdmin/changePin exigen admin.
+- **Acciones de `_api`:** register, unregister, newPlayer, setPhoto (sin PIN), setTurno, removePlayer, drawNow, redraw, resetWeek (limpia todo y pone noAuto), resetTurno, resetMatch (quita el partido; sus jugadores quedan inscriptos, no cuentan como descanso), redrawMatch, editMatch, setLogo, addAdmin, **changePin** (solo `development`: reemplaza el PIN con el que entró el admin; así se da de baja el 2026), **drawTurno** y **setSchedule** (solo `development-v2`). Las de reset/redraw/edit/setLogo/addAdmin/changePin/drawTurno/setSchedule exigen admin.
 - **Cambios de robustez en `development` (sin tocar reglas del sorteo):** fotos/logo solo como data-URL de imagen base64; `newPlayer` valida la foto antes de crear (antes quedaba creado a medias) y rechaza duplicados sin importar mayúsculas; fecha del día extra validada (lunes previo..lunes siguiente al sábado); teléfonos solo visibles para admin; aviso en Admin si sigue activo el PIN 2026; cliente ignora dobles toques mientras hay un pedido en curso y vuelve a preguntar "¿Quién sos?" si el nombre guardado ya no existe; `setup()` para inicializar un proyecto nuevo desde el editor.
 - `appsscript.json`: America/Argentina/Buenos_Aires, V8, `oauthScopes: []`, webapp `executeAs: USER_DEPLOYING`, `access: ANYONE_ANONYMOUS`.
 - Los .gs tienen shims `typeof module !== 'undefined'` para correr en Node: mantenerlos.
@@ -79,6 +82,13 @@ out/                     (ignorado por git) build DEV
 - Redesplegar DEV: `npm run deploy:dev` (build:dev → `clasp push --force` → nueva versión del mismo deployment; URL igual). `.clasp.json` (gitignored) apunta a DEV con `rootDir: out/dev`. **Nunca** apuntar clasp a prod sin OK de Aleja.
 - clasp está logueado como la cuenta de Aleja en esta PC (~/.clasprc.json). Ojo: clasp quedó instalado en el npm global del usuario; desde la herramienta PowerShell de Claude Code (sandbox) puede no verse → correrlo en la terminal del usuario.
 
+### DEV2 / PRUEBAS V2 (creado 02/12/2026 con clasp) — rama `development-v2`
+- Proyecto Apps Script "Grupo Tenis SHA - DEV2": `16lCvtECrQS-P4-1Gs05pFH4fAI77v8QYyD3VS5jJj5ZPsqUVmqezHMbG`. Datos propios (no comparte nada con DEV ni prod). PIN admin inicial 2026.
+- Deployment DEV2: `AKfycbyodCX8Yx0_I_nQjKBFxlNJqQdgQoua8lI9oOZLsg4iqUWPdXo-VqGRVh0lCw4RUaHT` → https://script.google.com/macros/s/AKfycbyodCX8Yx0_I_nQjKBFxlNJqQdgQoua8lI9oOZLsg4iqUWPdXo-VqGRVh0lCw4RUaHT/exec
+- **App web DEV2:** https://alejaszpeke.github.io/sorteotenisSHA/dev2/ (cartel violeta). La publica `.github/workflows/pages-dev2.yml` en cada push a `development-v2`, reemplazando SOLO `dev2/` en gh-pages. **Ojo:** un push a `main`/`development` corre "Publicar app", que rearma gh-pages de cero y borra `/dev2/` (se repone con otro push a `development-v2`). Al mergear V2 hay que decidir si se mantiene /dev2/.
+- Redesplegar DEV2: `npm run deploy:dev2` (en la terminal del usuario). Su `.clasp.json` vive en `out/dev2/` (con `.claspignore`); el `.clasp.json` de la raíz sigue apuntando a DEV. clasp no deja crear un proyecto en una subcarpeta si hay `.clasp.json` en una carpeta padre: para crear otro hubo que apartar el de la raíz un momento.
+- Claves de localStorage: DEV y prod usan `sha_me`/`sha_pin`; DEV2 usa `sha_dev2_*` (mismo dominio github.io: si no, se pisaban). Cache del service worker con prefijo por entorno.
+
 ## 4b. Versión web (GitHub Pages) — arquitectura híbrida
 - Por qué: GitHub Pages es estático (no guarda datos); la app de Apps Script corre en un iframe de Google y no se puede instalar como app con ícono propio. Híbrido = **frontend en GitHub Pages (PWA instalable)** + **backend Apps Script** (datos, lock, sorteo), sin scopes nuevos.
 - Backend: `doPost(e)` recibe `{"action":...}` como `text/plain` (sin preflight CORS) y responde JSON (ContentService). `doGet(?q=...)` igual, para pruebas. `doGet` sin parámetros sigue sirviendo la app vieja.
@@ -90,8 +100,8 @@ out/                     (ignorado por git) build DEV
 
 ## 5. Procedimientos
 - **Requisitos (Windows):** Node LTS, Git y GitHub CLI (instalados con winget el 30/11/2026). Sin Python.
-- **Tests:** `npm test` = build --check + engine + backend + robustness (incluye temporada simulada de 40 fines de semana con límites reales de Script Properties y medición de tiempo del sorteo).
-- **E2E manual:** `npm run e2e` → http://localhost:8765 (app DEV con backend en memoria, PIN 1234; `POST /now ["2026-12-02",22,5]` mueve el reloj; `POST /reset`) y http://localhost:8765/flyers (galería de flyers). En Claude Code: `.claude/launch.json` → `e2e-dev` en el navegador integrado.
+- **Tests:** `npm test` = build --check + engine + backend + robustness (incluye temporada simulada de 40 fines de semana con límites reales de Script Properties y medición de tiempo del sorteo) + v2 (corte temprano, horario, sortear un turno).
+- **E2E manual:** `npm run e2e` → http://localhost:8765 (app DEV con backend en memoria, PIN 1234; `POST /now ["2026-12-02",21,59.8]` fija el reloj, que después avanza en tiempo real; `POST /reset`) y http://localhost:8765/flyers (galería de flyers). En Claude Code: `.claude/launch.json` → `e2e-dev` en el navegador integrado.
 - **Probar la web local contra el backend DEV real:** `npm run build:web` y `node tools/serve.js out/web/dev 8780` (o `web-dev` en `.claude/launch.json`).
 - **Build del cliente:** `npm run build` (prod) / `npm run build:dev` (out/dev con cartel). Compila los `<script>` para detectar errores de sintaxis.
 - **Deploy sin clasp (como se hizo):** editor Apps Script en Chrome, `monaco.editor.getModels()` (Código.gs, Engine.gs, Seed.gs, Index.html) → `setValue` → Ctrl+S → verificar SHA-256 con `crypto.subtle`. Contenido en `String.raw` (sin backticks ni `${`). Pegar a mano base64 corrompe: verificar por chunks.
@@ -102,7 +112,7 @@ out/                     (ignorado por git) build DEV
 1. PIN 2026 sin cambiar (prod). En V3 `addAdmin` solo suma PINs: **no hay forma de dar de baja el 2026 desde la app** hasta promover `changePin`.
 1b. PIN de 4 dígitos sin límite de intentos: con el link público se puede probar por fuerza bruta (~10.000 intentos). Mitigación sugerida: PIN de 6-8 dígitos. Un bloqueo por intentos fallidos se puede agregar, pero permitiría que un tercero bloquee a los admins: decidir con Aleja.
 1c. Repo GitHub: ver si es público. Contiene fotos de jugadores, nombres, URL de prod y el PIN inicial.
-1d. El sorteo completo (5 turnos × 13, 20.000 muestras) tarda ~1,7 s en Node; en Apps Script puede tardar 10-20 s. Durante ese tiempo otros pedidos esperan el lock (máx 20 s) y podrían ver un error y reintentar.
+1d. El sorteo completo (5 turnos × 13, 20.000 muestras) tarda ~1,7 s en Node (~0,5 s con el corte temprano de V2); en Apps Script puede tardar varios segundos. Durante ese tiempo otros pedidos esperan el lock (máx 20 s) y podrían ver un error y reintentar.
 1e. Si el admin anota "Invitado a conseguir" y quedan 3 en total, el motor agrega otro invitado (2 invitados en el partido). No es bug de regla, pero conviene saberlo.
 2. El link de Apps Script redirige al dominio Workspace de Aleja (`/a/macros/openpack.com.ar/...`): jugadores con Gmail personal podrían ser bloqueados (no probado con la app vieja). **La versión web lo evita**: la API anónima funciona (probado en DEV 01/12/2026).
 3. `navigator.share` sin probar en celular real.

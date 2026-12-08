@@ -21,6 +21,7 @@ var DEFAULT_CFG = {
   singlesSince: '2026-10-10',
   reservaSince: '2026-11-07',
   samples: 20000,
+  enoughOptimal: 300,
   noBooking: ['Ale Sz.']
 };
 
@@ -140,6 +141,9 @@ function drawSession(ctx) {
     teams.forEach(function (t) { score += win[_pairKey(t[0], t[1])] || 0; });
     if (best === null || score < best) { best = score; bests = [{ sit: sit, sing: sing, teams: teams }]; }
     else if (score === best) bests.push({ sit: sit, sing: sing, teams: teams });
+    // Corte temprano: ya hay suficientes sorteos sin ninguna pareja repetida (el óptimo posible).
+    // Las muestras son independientes, así que elegir entre estas es igual de aleatorio que entre todas.
+    if (best === 0 && bests.length >= cfg.enoughOptimal) break;
   }
   var pick = bests[Math.floor(_rand(rng) * bests.length)];
   if (best > 0) notes.push('Se repite ' + best + ' pareja(s) de las últimas semanas (era inevitable con estos jugadores).');
