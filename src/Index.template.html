@@ -62,6 +62,18 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;t
 #busy.on{display:block}
 #busy:after{content:'';position:absolute;top:0;bottom:0;width:40%;background:var(--lime);animation:busy 1s ease-in-out infinite}
 @keyframes busy{from{left:-40%}to{left:100%}}
+body.pink{--bg:#4b0f31;--card:#6d1a49;background:radial-gradient(1200px 500px at 50% -10%,#8a2160 0%,var(--bg) 60%) fixed}
+body.pink nav{background:rgba(58,11,38,.96)}
+body.pink .modal .box{background:#6d1a49}
+button.big{display:block;width:100%;padding:16px;font-size:17px;border-radius:14px;margin-top:10px}
+.lnk{background:none;color:#fff;opacity:.75;text-decoration:underline;font-weight:400;font-size:14px;padding:10px;display:block;margin:12px auto 0}
+.hello{font-size:22px;font-weight:700;margin-bottom:4px}
+.step{text-align:center;padding:22px 16px}
+.step h2{justify-content:center;font-size:21px;margin-bottom:6px}
+.step input{font-size:17px;padding:14px;margin-top:14px;text-align:center}
+.pv{width:96px;height:96px;margin:14px auto 0;font-size:26px}
+nav button[data-n]::after{content:attr(data-n);position:absolute;margin-left:22px;margin-top:-4px;background:#ff2d87;color:#fff;border-radius:99px;font-size:10px;padding:1px 6px;font-weight:700}
+.ok{background:rgba(205,255,8,.16);border:1px solid var(--lime);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
 <div id="busy"></div>
 <header><div id="logo"></div><div><div class="kick">Sociedad Hebraica Argentina</div><h1>GRUPO TENIS</h1><div class="sub" id="sub">Cargando…</div></div></header>
@@ -79,11 +91,24 @@ var ENV = window.APP_ENV || '', KP = (ENV && ENV !== 'dev' && ENV !== 'prod') ? 
 function lsGet(k){ try { return localStorage.getItem(KP + k); } catch(e){ return null; } }
 function lsSet(k, v){ try { if (v == null) localStorage.removeItem(KP + k); else localStorage.setItem(KP + k, v); } catch(e){} }
 S.me = lsGet('me'); S.pin = lsGet('pin');
+// Llave de este celular (grupos con aprobación): se crea una vez y lo identifica sin contraseñas.
+var TOK = lsGet('tok');
+if (!TOK || !/^[A-Za-z0-9_-]{16,64}$/.test(TOK)) {
+  var rb = new Uint8Array(18), cr = window.crypto || window.msCrypto;
+  if (cr && cr.getRandomValues) cr.getRandomValues(rb); else for (var ri = 0; ri < rb.length; ri++) rb[ri] = Math.floor(Math.random() * 256);
+  TOK = Array.prototype.map.call(rb, function(x){ return 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.charAt(x % 64); }).join('');
+  lsSet('tok', TOK);
+}
+S.ob = null;   // pasos de la bienvenida (grupos con aprobación)
+function G(){ return (S.data && S.data.group) || {}; }
+function W(m, f){ return G().fem ? f : m; }                              // texto en masculino / femenino según el grupo
+var INV = 'Invitado a conseguir';
+function dn(n){ return n === INV ? W(INV, 'Invitada a conseguir') : n; }   // nombre para mostrar
 var app = document.getElementById('app'), sub = document.getElementById('sub');
 
 /* ---------- llamadas al servidor ---------- */
 function call(req, pinOverride){
-  req.pin = pinOverride || S.pin || undefined;
+  req.pin = pinOverride || S.pin || undefined; req.tok = TOK;
   return new Promise(function(resolve){
     if (window.__MOCK_API) { Promise.resolve(window.__MOCK_API(req)).then(resolve); return; }
     if (window.API_URL) {
@@ -103,6 +128,7 @@ var seq = 0, timer = null, lastFetch = 0;
 function accept(r){
   S.data = r;
   if (S.pin && !r.isAdmin) { S.pin = null; lsSet('pin', null); }
+  if (r.group && r.group.approval) { S.me = (r.me && r.me.status === 'ok') ? r.me.name : null; if (r.me) S.ob = null; return; }
   // Si el nombre guardado en este celular ya no existe (lo quitaron), volver a preguntar quién sos.
   if (S.me && !r.players.some(function(p){ return p.name === S.me; })) { S.me = null; lsSet('me', null); }
 }
@@ -145,6 +171,7 @@ function plan(){
   if (st.state === 'open') wait = Math.min(st.closeAt - st.now + 1500, 120000);   // a la hora del sorteo (y cada 2 min, para ver quién se anota)
   else if (st.state === 'closed' && !st.paused) wait = 4000;                    // sorteando: preguntar seguido
   else wait = 300000;
+  if (S.data.me && S.data.me.status === 'pending') wait = Math.min(wait, 20000);   // esperando aprobación: se entera sola
   timer = setTimeout(refresh, Math.max(1000, wait));
 }
 document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - lastFetch > 10000) refresh(); });
@@ -178,7 +205,7 @@ function turnoHead(label, theme, iso, sub){
 function avatar(name, size){
   var ph = S.data.photos[name], a = h('div', {class:'av', style: size ? 'width:'+size+'px;height:'+size+'px' : ''});
   if (ph) a.style.backgroundImage = 'url(' + ph + ')';
-  else a.textContent = name === 'Invitado a conseguir' ? '?' : name.split(' ').slice(0,2).map(function(w){return w[0]}).join('').toUpperCase();
+  else a.textContent = name === INV ? '?' : name.split(' ').slice(0,2).map(function(w){return w[0]}).join('').toUpperCase();
   return a;
 }
 function resizePhoto(file){
@@ -222,7 +249,7 @@ function can(){ var st = S.data.status; return S.data.isAdmin || st.state === 'o
 function hasResult(key){ return S.data.results.some(function(r){ return r.turno === key; }); }
 // Admin: reiniciar / sortear un turno puntual
 function resetTurnoBtn(key, label){
-  return h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Reiniciar ' + label + '? Borra inscriptos y partidos de ese turno. Después anotás de nuevo y tocás "Sortear este turno".\n\nTip: para sumar a alguien que faltó no hace falta reiniciar: anotalo y tocá "Re-sortear este turno".')) load({action:'resetTurno', turno:key}); }}, 'Reiniciar este turno');
+  return h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Reiniciar ' + label + '? Borra ' + W('inscriptos', 'inscriptas') + ' y partidos de ese turno. Después anotás de nuevo y tocás "Sortear este turno".\n\nTip: para sumar a alguien que faltó no hace falta reiniciar: ' + W('anotalo', 'anotala') + ' y tocá "Re-sortear este turno".')) load({action:'resetTurno', turno:key}); }}, 'Reiniciar este turno');
 }
 function drawTurnoBtn(key, label){
   var redo = hasResult(key);
@@ -234,10 +261,71 @@ var DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'
 function p2(n){ return (n < 10 ? '0' : '') + n; }
 
 /* ---------- pantallas ---------- */
+/* Bienvenida: un paso por pantalla. Sin contraseñas: el celular queda reconocido con su llave (TOK). */
+function goAdm(){ S.tab = 'adm'; S.ob = null; render(); }
+function stepCard(kids){ return h('div', {class:'card step'}, kids); }
+function viewWelcome(){
+  var d = S.data, me = d.me, ob = S.ob || {step:'start'};
+  var set = function(o){ S.ob = o; S.err = ''; render(); };
+  if (me && me.status === 'pending') {
+    var msg = 'Hola! Me sumé a ' + (d.group.name || 'la app') + (me.isNew ? ' como ' : ' (celular nuevo) como ') + me.name + '. ¿Me aprobás?';
+    return stepCard([d.logo ? h('img', {src:d.logo, style:'height:64px;margin-bottom:8px'}) : null, h('h2', {}, '¡Listo, ' + me.name.split(' ')[0] + '!'),
+      h('div', {class:'muted', style:'font-size:15px'}, me.isNew ? 'Tu alta está esperando que la administradora la apruebe.' : 'Pediste entrar desde este celular. Falta que la administradora lo apruebe.'),
+      h('div', {class:'ok'}, 'Cuando te aprueben, esta pantalla cambia sola. Podés cerrar la app y volver más tarde.'),
+      h('button', {class:'big', onclick:function(){ window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }}, 'Avisarle por WhatsApp'),
+      h('button', {class:'lnk', onclick:function(){ if (confirm(me.isNew ? '¿Borrar tu alta y empezar de nuevo?' : '¿Cancelar el pedido y elegir de nuevo?')) load({action:'forget'}); }}, 'Me equivoqué, empezar de nuevo')]);
+  }
+  if (ob.step === 'name') {
+    var nm = h('input', {placeholder:'Nombre y apellido', autocomplete:'name', maxlength:'40', value: ob.name || ''});
+    var next = function(){ var v = nm.value.trim().replace(/\s+/g, ' '); if (v.length < 3) { S.err = 'Escribí tu nombre y apellido.'; render(); return; } set({step:'photo', name:v}); };
+    nm.addEventListener('keydown', function(e){ if (e.key === 'Enter') next(); });
+    nm.addEventListener('input', function(){ if (S.err) { S.err = ''; var eb = app.querySelector('.err'); if (eb) eb.remove(); } });
+    setTimeout(function(){ try { nm.focus(); } catch(e){} }, 50);
+    return stepCard([h('div', {class:'muted'}, 'Paso 1 de 2'), h('h2', {}, '¿Cómo te llamás?'), h('div', {class:'muted'}, 'Así te van a ver las demás en la lista y en los flyers.'), nm,
+      h('button', {class:'big', onclick:next}, 'Siguiente'), h('button', {class:'lnk', onclick:function(){ set({step:'start'}); }}, 'Volver')]);
+  }
+  if (ob.step === 'photo') {
+    var pv = h('div', {class:'av pv'}); if (ob.photo) pv.style.backgroundImage = 'url(' + ob.photo + ')'; else pv.textContent = ob.name.split(' ').slice(0,2).map(function(w){return w[0]}).join('').toUpperCase();
+    var pick = function(){ var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function(){ if (f.files[0]) resizePhoto(f.files[0]).then(function(u){ set({step:'photo', name:ob.name, photo:u}); }); }; f.click(); };
+    var send = function(ph){ load({action:'join', name:ob.name, photo:ph || undefined}); };
+    return stepCard([h('div', {class:'muted'}, 'Paso 2 de 2'), h('h2', {}, 'Sumá tu foto'), h('div', {class:'muted'}, 'Es opcional: sale en los flyers del sorteo.'), pv,
+      ob.photo ? h('button', {class:'big', onclick:function(){ send(ob.photo); }}, 'Listo, sumarme') : h('button', {class:'big', onclick:pick}, 'Elegir foto'),
+      ob.photo ? h('button', {class:'big sec', onclick:pick}, 'Elegir otra foto') : h('button', {class:'big sec', onclick:function(){ send(null); }}, 'Seguir sin foto'),
+      h('button', {class:'lnk', onclick:function(){ set({step:'name', name:ob.name}); }}, 'Volver')]);
+  }
+  if (ob.step === 'claim') {
+    var box = stepCard([h('h2', {}, '¿Quién sos?'), h('div', {class:'muted', style:'margin-bottom:10px'}, 'Tocá tu nombre. La administradora va a aprobar este celular.')]);
+    if (!d.players.length) box.appendChild(h('div', {class:'muted'}, 'Todavía no hay nadie en la lista. Volvé y tocá "Soy nueva".'));
+    d.players.forEach(function(p){ box.appendChild(h('div', {class:'pl', style:'text-align:left;font-size:16px', onclick:function(){ set({step:'confirm', name:p.name}); }}, [avatar(p.name, 40), p.name])); });
+    box.appendChild(h('button', {class:'lnk', onclick:function(){ set({step:'start'}); }}, 'Volver'));
+    return box;
+  }
+  if (ob.step === 'confirm') {
+    return stepCard([h('div', {class:'av pv', style: d.photos[ob.name] ? 'background-image:url(' + d.photos[ob.name] + ')' : ''}, d.photos[ob.name] ? '' : ob.name.split(' ').slice(0,2).map(function(w){return w[0]}).join('').toUpperCase()),
+      h('h2', {style:'margin-top:12px'}, '¿Sos ' + ob.name + '?'),
+      h('button', {class:'big', onclick:function(){ load({action:'claim', name:ob.name}); }}, 'Sí, soy yo'),
+      h('button', {class:'big sec', onclick:function(){ set({step:'claim'}); }}, 'No, volver')]);
+  }
+  return stepCard([d.logo ? h('img', {src:d.logo, style:'height:72px;margin-bottom:10px'}) : null,
+    h('h2', {}, '¡Hola! Bienvenida'), h('div', {class:'muted', style:'font-size:15px'}, 'Acá te anotás cada semana y ves con quién te toca jugar.'),
+    h('button', {class:'big', onclick:function(){ set({step:'name'}); }}, 'Soy nueva'),
+    h('button', {class:'big sec', onclick:function(){ set({step:'claim'}); }}, 'Ya estaba anotada'),
+    h('button', {class:'lnk', onclick:goAdm}, 'Soy la administradora')]);
+}
+var DPHR = {SAB_AM:'el sábado a la mañana', SAB_PM:'el sábado a la tarde', DOM_AM:'el domingo a la mañana', DOM_PM:'el domingo a la tarde'};
+function anotateTxt(key){ if (key === 'LUN') { var ld = turnoDate('LUN').split('-'); return 'Anotate para el ' + DIAS[new Date(Date.UTC(+ld[0], +ld[1]-1, +ld[2])).getUTCDay()].toLowerCase() + ' ' + (+ld[2]); } return 'Anotate para ' + (DPHR[key] || S.data.turnoDefs[key].label.toLowerCase()); }
 function viewReg(){
-  var d = S.data, st = d.status, root = h('div');
-  if (!S.me) return root;
-  root.appendChild(h('div', {class:'row', style:'margin-bottom:10px'}, [avatar(S.me, 34), h('div', {style:'flex:1'}, [h('b', {}, S.me), h('div', {class:'muted'}, 'Con este nombre te anotás')]),
+  var d = S.data, st = d.status, root = h('div'), ap = !!G().approval;
+  if (ap && !S.me && !d.isAdmin) return viewWelcome();
+  if (ap && S.me) {
+    var mineAny = Object.keys(d.regs).some(function(k){ return (d.regs[k] || []).indexOf(S.me) >= 0; });
+    root.appendChild(h('div', {class:'row', style:'margin-bottom:12px'}, [avatar(S.me, 44), h('div', {style:'flex:1'}, [h('div', {class:'hello'}, 'Hola, ' + S.me.split(' ')[0] + '!'),
+      h('div', {class:'muted'}, st.state === 'open' ? (mineAny ? 'Ya estás anotada. Podés sumarte a otro turno o bajarte.' : 'Elegí en qué turnos querés jugar esta semana.') : (d.drawn ? 'Ya salió el sorteo: mirá la pestaña Sorteo.' : 'La inscripción de esta semana está cerrada.'))]),
+      h('button', {class:'sec sm', onclick:function(){ var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function(){ if (f.files[0]) resizePhoto(f.files[0]).then(function(ph){ load({action:'setPhoto', name:S.me, photo:ph}); }); }; f.click(); }}, d.photos[S.me] ? 'Cambiar foto' : 'Sumar foto')]));
+  }
+  if (ap && !S.me && d.isAdmin) root.appendChild(h('div', {class:'muted', style:'margin-bottom:10px'}, 'Estás como administradora (sin usuaria en este celular).'));
+  if (!S.me && !ap) return root;
+  if (!ap) root.appendChild(h('div', {class:'row', style:'margin-bottom:10px'}, [avatar(S.me, 34), h('div', {style:'flex:1'}, [h('b', {}, S.me), h('div', {class:'muted'}, 'Con este nombre te anotás')]),
     h('button', {class:'sec', onclick:function(){ var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function(){ if (f.files[0]) resizePhoto(f.files[0]).then(function(ph){ load({action:'setPhoto', name:S.me, photo:ph}); }); }; f.click(); }}, 'Mi foto'),
     h('button', {class:'sec', onclick:function(){ S.modal = 'who'; render(); }}, 'Cambiar')]));
   Object.keys(d.turnoDefs).sort(function(a,b){return d.turnoDefs[a].order - d.turnoDefs[b].order}).forEach(function(key){
@@ -245,19 +333,24 @@ function viewReg(){
     if (!t.enabled && !d.isAdmin) return;
     var list = d.regs[key] || [], mine = list.indexOf(S.me) >= 0;
     var card = h('div', {class:'card turno'}), body = h('div', {class:'body'});
-    card.appendChild(turnoHead(def.label, def.theme, turnoDate(key), t.enabled ? list.length + (list.length === 1 ? ' anotado' : ' anotados') : 'No habilitado esta semana'));
+    card.appendChild(turnoHead(def.label, def.theme, turnoDate(key), t.enabled ? list.length + (list.length === 1 ? W(' anotado', ' anotada') : W(' anotados', ' anotadas')) : 'No habilitado esta semana'));
     card.appendChild(body);
-    if (list.length) body.appendChild(h('div', {class:'chips'}, list.map(function(n){ return h('div', {class:'chip'}, [avatar(n), n]); })));
+    if (list.length) body.appendChild(h('div', {class:'chips'}, list.map(function(n){ return h('div', {class:'chip'}, [avatar(n), dn(n)]); })));
     else body.appendChild(h('div', {class:'muted', style:'margin:6px 0'}, 'Todavía no se anotó nadie'));
     if (t.enabled) {
       if (!can()) body.appendChild(h('div', {class:'muted', style:'margin-bottom:6px'}, 'Inscripción cerrada para esta semana.'));
-      body.appendChild(h('button', {disabled: !can(), onclick:function(){ load({action: mine ? 'unregister' : 'register', turno:key, name:S.me}); }}, mine ? 'Bajarme' : 'Anotarme'));
+      if (ap) {
+        if (S.me) {
+          if (mine) body.appendChild(h('div', {class:'ok'}, '✓ Estás anotada'));
+          if (can()) body.appendChild(h('button', {class: mine ? 'big sec' : 'big', onclick:function(){ if (!mine || confirm('¿Bajarte de ' + def.label.toLowerCase() + '?')) load({action: mine ? 'unregister' : 'register', turno:key, name:S.me}); }}, mine ? 'Bajarme de este turno' : anotateTxt(key)));
+        }
+      } else body.appendChild(h('button', {disabled: !can(), onclick:function(){ load({action: mine ? 'unregister' : 'register', turno:key, name:S.me}); }}, mine ? 'Bajarme' : 'Anotarme'));
       if (d.isAdmin) {
-        var sel = h('select', {style:'flex:1'}, [h('option', {value:''}, 'Anotar a otro…')].concat(d.players.filter(function(p){return list.indexOf(p.name)<0}).map(function(p){return h('option', {value:p.name}, p.name)})).concat([h('option', {value:'Invitado a conseguir'}, 'Invitado a conseguir')]));
+        var sel = h('select', {style:'flex:1'}, [h('option', {value:''}, W('Anotar a otro…', 'Anotar a otra…'))].concat(d.players.filter(function(p){return !p.pending && list.indexOf(p.name)<0}).map(function(p){return h('option', {value:p.name}, p.name)})).concat([h('option', {value:INV}, dn(INV))]));
         body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [sel, h('button', {class:'sec', onclick:function(){ if (sel.value) load({action:'register', turno:key, name:sel.value}); }}, 'Anotar')]));
         // Sortear un turno suelto solo con la inscripción cerrada (antes, cerraría la inscripción de todos).
         body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [resetTurnoBtn(key, def.label), list.length && (d.drawn || st.state !== 'open') ? drawTurnoBtn(key, def.label) : null]));
-        if (list.length) body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, list.map(function(n){ return h('button', {class:'sec', style:'padding:6px 10px;font-size:12px', onclick:function(){ load({action:'unregister', turno:key, name:n}); }}, '✕ ' + n); })));
+        if (list.length) body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, list.map(function(n){ return h('button', {class:'sec', style:'padding:6px 10px;font-size:12px', onclick:function(){ load({action:'unregister', turno:key, name:n}); }}, '✕ ' + dn(n)); })));
       }
     }
     root.appendChild(card);
@@ -284,9 +377,9 @@ function viewRes(){
     var t = d.turnos[key] || {}, list = d.regs[key] || [], def = d.turnoDefs[key];
     if (!t.enabled || hasResult(key) || !list.length) return;
     var card = h('div', {class:'card turno'}), body = h('div', {class:'body'});
-    card.appendChild(turnoHead(def.label, def.theme, turnoDate(key), list.length + (list.length === 1 ? ' anotado' : ' anotados') + ' · sin sortear'));
+    card.appendChild(turnoHead(def.label, def.theme, turnoDate(key), list.length + (list.length === 1 ? W(' anotado', ' anotada') : W(' anotados', ' anotadas')) + ' · sin sortear'));
     card.appendChild(body);
-    body.appendChild(h('div', {class:'chips'}, list.map(function(n){ return h('div', {class:'chip'}, [avatar(n), n]); }))); body.appendChild(drawTurnoBtn(key, def.label));
+    body.appendChild(h('div', {class:'chips'}, list.map(function(n){ return h('div', {class:'chip'}, [avatar(n), dn(n)]); }))); body.appendChild(drawTurnoBtn(key, def.label));
     cards.push({k: turnoDate(key) + def.order, el: card});
   });
   var fonts = Promise.all(["700 40px 'Big Shoulders Display'","700 20px 'Instrument Sans'","400 20px 'Instrument Sans'"].map(function(f){ return document.fonts ? document.fonts.load(f) : 0; })).catch(function(){});
@@ -296,10 +389,10 @@ function viewRes(){
     var card = h('div', {class:'card turno'}), body = h('div', {class:'body'}), cv = h('canvas', {});
     card.appendChild(turnoHead(r.label, r.theme, r.date, r.matches.length + (r.matches.length === 1 ? ' partido' : ' partidos')));
     card.appendChild(body);
-    if (!r.matches.length) body.appendChild(h('div', {class:'muted'}, (r.sinPartido && r.sinPartido.length ? r.sinPartido.join(', ') + ': ' : '') + 'no alcanzan jugadores para armar partido.'));
+    if (!r.matches.length) body.appendChild(h('div', {class:'muted'}, (r.sinPartido && r.sinPartido.length ? r.sinPartido.join(', ') + ': ' : '') + 'no ' + W('alcanzan jugadores', 'alcanzan jugadoras') + ' para armar partido.'));
     else {
       body.appendChild(cv);
-      Promise.all(loads.concat([fonts, logoP])).then(function(){ TennisFlyer.render(cv, r, {photos: photos, logo: d.logo ? logoImg : null}); });
+      Promise.all(loads.concat([fonts, logoP])).then(function(){ TennisFlyer.render(cv, r, {photos: photos, logo: d.logo ? logoImg : null, fem: !!G().fem}); });
       var blobP = function(){ return new Promise(function(res){ cv.toBlob(res, 'image/png'); }); };
       var fname = 'sorteo_' + r.turno.toLowerCase() + '_' + r.date + '.png';
       body.appendChild(h('div', {class:'row'}, [
@@ -310,14 +403,14 @@ function viewRes(){
       if (d.isAdmin) r.matches.forEach(function(m, i){
         var pl = m.type === 'D' ? m.a.concat(m.b) : [m.a, m.b];
         var mr = h('div', {class:'mrow'}, [h('div', {class:'mh'}, ['Partido ' + (i+1) + ' · ' + (m.type === 'D' ? 'Dobles' : 'Singles'),
-          h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Quitar el partido ' + (i+1) + '? Se borra de los resultados; los jugadores siguen inscriptos.')) load({action:'resetMatch', turno:r.turno, index:i}); }}, 'Quitar partido'),
+          h('button', {class:'danger sm', onclick:function(){ if (confirm('¿Quitar el partido ' + (i+1) + '? Se borra de los resultados; ' + W('los jugadores siguen inscriptos.', 'las jugadoras siguen inscriptas.'))) load({action:'resetMatch', turno:r.turno, index:i}); }}, 'Quitar partido'),
           h('button', {class:'sec sm', onclick:function(){ if (confirm('¿Re-sortear solo el partido ' + (i+1) + '?')) load({action:'redrawMatch', turno:r.turno, index:i}); }}, m.type === 'D' ? 'Re-sortear partido' : 'Re-sortear reserva')]),
-          h('div', {class:'chips'}, pl.map(function(n){ return h('div', {class:'chip', style:'cursor:pointer', onclick:function(){ S.modal = {edit:true, turno:r.turno, index:i, from:n}; render(); }}, [avatar(n), n + (n === m.reserva ? ' · reserva' : ''), h('span', {style:'opacity:.7'}, '✎')]); }))]);
+          h('div', {class:'chips'}, pl.map(function(n){ return h('div', {class:'chip', style:'cursor:pointer', onclick:function(){ S.modal = {edit:true, turno:r.turno, index:i, from:n}; render(); }}, [avatar(n), dn(n) + (n === m.reserva ? ' · reserva' : ''), h('span', {style:'opacity:.7'}, '✎')]); }))]);
         body.appendChild(mr);
       });
     }
     if (d.isAdmin) body.appendChild(h('div', {class:'row', style:'margin-top:8px'}, [drawTurnoBtn(r.turno, r.label), resetTurnoBtn(r.turno, r.label)]));
-    (r.notes || []).forEach(function(n){ body.appendChild(h('div', {class:'muted', style:'margin-top:6px'}, 'ℹ︎ ' + n)); });
+    (r.notes || []).forEach(function(n){ body.appendChild(h('div', {class:'muted', style:'margin-top:6px'}, 'ℹ︎ ' + (G().fem ? String(n).split(INV).join('Invitada a conseguir').replace('confirmados', 'confirmadas') : n))); });
     cards.push({k: r.date + d.turnoDefs[r.turno].order, el: card});
   });
   // En orden de día y turno, mezclando sorteados y pendientes
@@ -332,8 +425,17 @@ function viewAdm(){
     root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Admin'), pin, h('div', {style:'height:8px'}), h('button', {onclick:function(){ S.pin = pin.value; lsSet('pin', S.pin); load(); }}, 'Entrar')]));
     return root;
   }
+  var pd = d.pending;
+  if (pd && (pd.players.length || pd.devices.length)) {
+    var pc = h('div', {class:'card'}, [h('h2', {}, 'Para aprobar (' + (pd.players.length + pd.devices.length) + ')'), h('div', {class:'muted', style:'margin-bottom:8px'}, 'Aprobá solo a quien conozcas. Si alguien no es del grupo, rechazalo.')]);
+    pd.players.forEach(function(n){ pc.appendChild(h('div', {class:'mrow'}, [h('div', {class:'row'}, [avatar(n, 40), h('div', {style:'flex:1'}, [h('b', {}, n), h('div', {class:'muted'}, W('Jugador nuevo', 'Jugadora nueva'))])]),
+      h('div', {class:'row', style:'margin-top:8px'}, [h('button', {style:'flex:1', onclick:function(){ load({action:'approve', name:n}); }}, 'Aprobar'), h('button', {class:'danger', style:'flex:1', onclick:function(){ if (confirm('¿Rechazar a ' + n + '? Se borra su alta.')) load({action:'reject', name:n}); }}, 'Rechazar')])])); });
+    pd.devices.forEach(function(x){ pc.appendChild(h('div', {class:'mrow'}, [h('div', {class:'row'}, [avatar(x.name, 40), h('div', {style:'flex:1'}, [h('b', {}, x.name), h('div', {class:'muted'}, 'Quiere entrar desde otro celular' + (x.at ? ' · ' + fmtMs(x.at) : ''))])]),
+      h('div', {class:'row', style:'margin-top:8px'}, [h('button', {style:'flex:1', onclick:function(){ load({action:'approveDevice', dtok:x.tok}); }}, 'Aprobar'), h('button', {class:'danger', style:'flex:1', onclick:function(){ if (confirm('¿Rechazar este celular? ' + x.name + ' sigue en el grupo; solo no entra desde ahí.')) load({action:'rejectDevice', dtok:x.tok}); }}, 'Rechazar')])])); });
+    root.appendChild(pc);
+  }
   var c = d.counters || {descansos:{},singles:{},reservas:{}};
-  var names = d.players.map(function(p){return p.name}), tb = h('table', {}, [h('tr', {}, ['Jugador','Descansó','Singles','Reservó'].map(function(x){return h('th', {}, x)}))]);
+  var names = d.players.filter(function(p){return !p.pending}).map(function(p){return p.name}), tb = h('table', {}, [h('tr', {}, [W('Jugador','Jugadora'),'Descansó','Singles','Reservó'].map(function(x){return h('th', {}, x)}))]);
   names.forEach(function(n){ tb.appendChild(h('tr', {}, [n, String(c.descansos[n]||0), String(c.singles[n]||0), String(c.reservas[n]||0)].map(function(x){return h('td', {}, x)}))); });
   root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Sorteo'),
     h('div', {class:'muted', style:'margin-bottom:8px'}, d.drawn ? 'Ya sorteado. Re-sortear reemplaza el resultado.' : 'Se sortea solo al cierre. Podés adelantarlo.'),
@@ -359,10 +461,10 @@ function viewAdm(){
   root.appendChild(tc);
   root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Contadores'), tb, h('div', {class:'muted', style:'margin-top:6px'}, 'Descansos desde 13/08, singles desde 10/10, reservas desde 07/11. Define a quién le toca.')]));
   var nn = h('input', {placeholder:'Nombre y apellido'}), nf = h('input', {type:'file', accept:'image/*'}), np = h('input', {placeholder:'WhatsApp (opcional)'});
-  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Agregar jugador'), nn, h('div',{style:'height:6px'}), np, h('div',{style:'height:6px'}), nf, h('div',{style:'height:8px'}),
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, W('Agregar jugador', 'Agregar jugadora')), G().approval ? h('div', {class:'muted', style:'margin-bottom:8px'}, 'Queda aprobada al toque. Desde su celular entra con "Ya estaba anotada" y la aprobás.') : null, nn, h('div',{style:'height:6px'}), np, h('div',{style:'height:6px'}), nf, h('div',{style:'height:8px'}),
     h('button', {onclick:function(){ var go = function(ph){ load({action:'newPlayer', name:nn.value, phone:np.value, photo:ph}); }; if (nf.files[0]) resizePhoto(nf.files[0]).then(go); else go(null); }}, 'Agregar')]));
-  var rm = h('select', {}, [h('option', {value:''}, 'Quitar jugador…')].concat(names.map(function(n){return h('option', {value:n}, n)})));
-  root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Quitar jugador'), rm, h('div',{style:'height:8px'}), h('button', {class:'danger', onclick:function(){ if (rm.value && confirm('¿Quitar a ' + rm.value + '? Su historial se conserva.')) load({action:'removePlayer', name:rm.value}); }}, 'Quitar')]));
+  var rm = h('select', {}, [h('option', {value:''}, W('Quitar jugador…', 'Quitar jugadora…'))].concat(names.map(function(n){return h('option', {value:n}, n)})));
+  root.appendChild(h('div', {class:'card'}, [h('h2', {}, W('Quitar jugador', 'Quitar jugadora')), rm, h('div',{style:'height:8px'}), h('button', {class:'danger', onclick:function(){ if (rm.value && confirm('¿Quitar a ' + rm.value + '? Su historial se conserva.')) load({action:'removePlayer', name:rm.value}); }}, 'Quitar')]));
   var lf = h('input', {type:'file', accept:'image/*'});
   root.appendChild(h('div', {class:'card'}, [h('h2', {}, 'Logo del club'), h('div', {class:'muted', style:'margin-bottom:8px'}, d.logo ? 'Hay un logo cargado. Subí otro para reemplazarlo.' : 'Todavía no hay logo.'), lf, h('div',{style:'height:8px'}),
     h('button', {onclick:function(){ if (lf.files[0]) resizeLogo(lf.files[0]).then(function(u){ load({action:'setLogo', logo:u}); }); }}, 'Subir logo')]));
@@ -384,6 +486,7 @@ function viewAdm(){
 
 function modal(){
   if (!S.data) return null;
+  if (G().approval && !(S.modal && S.modal.edit)) return null;
   if (S.modal && S.modal.edit) {
     var M = S.modal, res = S.data.results.filter(function(r){ return r.turno === M.turno; })[0], inMatch = {}, where = {};
     var m = res.matches[M.index]; (m.type === 'D' ? m.a.concat(m.b) : [m.a, m.b]).forEach(function(n){ inMatch[n] = 1; });
@@ -391,7 +494,7 @@ function modal(){
     (res.descansa || []).forEach(function(n){ where[n] = 'descansa'; });
     var bx = h('div', {class:'box'}, [h('h2', {style:'margin-bottom:4px'}, 'Cambiar a ' + M.from), h('div', {class:'muted', style:'margin-bottom:8px'}, 'Elegí quién lo reemplaza. Si ya juega en otro partido de este turno, se intercambian.')]);
     var pick = function(to){ S.modal = null; load({action:'editMatch', turno:M.turno, index:M.index, from:M.from, to:to}); };
-    bx.appendChild(h('div', {class:'pl', onclick:function(){ pick('Invitado a conseguir'); }}, [avatar('Invitado a conseguir', 34), 'Invitado a conseguir (quitarlo)']));
+    bx.appendChild(h('div', {class:'pl', onclick:function(){ pick('Invitado a conseguir'); }}, [avatar(INV, 34), dn(INV) + W(' (quitarlo)', ' (quitarla)')]));
     S.data.players.forEach(function(p){ if (inMatch[p.name]) return; bx.appendChild(h('div', {class:'pl', onclick:function(){ pick(p.name); }}, [avatar(p.name, 34), h('div', {style:'flex:1'}, p.name), where[p.name] ? h('span', {class:'muted'}, where[p.name]) : null])); });
     bx.appendChild(h('div', {style:'height:10px'})); bx.appendChild(h('button', {class:'sec', onclick:function(){ S.modal = null; render(); }}, 'Cancelar'));
     return h('div', {class:'modal'}, bx);
@@ -420,6 +523,11 @@ function render(){
   app.innerHTML = '';
   if (S.err) app.appendChild(h('div', {class:'err'}, S.err));
   if (!S.data) { if (S.busy) app.appendChild(h('div', {class:'muted'}, 'Cargando…')); return; }
+  var gr = G();
+  document.body.classList.toggle('pink', gr.theme === 'pink');
+  if (gr.title) { var h1 = document.querySelector('header h1'); if (h1 && h1.textContent !== gr.title) h1.textContent = gr.title; }
+  var npend = S.data.pending ? S.data.pending.players.length + S.data.pending.devices.length : 0, admB = document.querySelector('#nav [data-t=adm]');
+  if (npend) admB.setAttribute('data-n', String(npend)); else admB.removeAttribute('data-n');
   var st = S.data.status;
   var closeTxt = st.state === 'open' ? 'Cierra ' + fmtMs(st.closeAt) : (st.state === 'closed' ? (st.paused ? 'Inscripción cerrada' : 'Inscripción cerrada: sorteando…') : 'Sorteo realizado');
   sub.textContent = 'Fin de semana del ' + fmt(st.saturday) + ' · ' + closeTxt;

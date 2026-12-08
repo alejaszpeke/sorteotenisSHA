@@ -1,7 +1,8 @@
 /**
  * Servidor local para probar el cliente real contra el backend real (en memoria), sin Google.
  *
- *   node test/e2e_server.js [--dev] [--port 8765]
+ *   node test/e2e_server.js [--dev] [--group chicas] [--port 8765]
+ *   --group chicas: grupo aparte (out/chicas/Index.html, sin jugadoras, aprobación de altas, PIN 2027)
  *
  *   GET  /            la app (apps-script/Index.html, o out/dev/Index.html con --dev) con window.__MOCK_API → /api
  *   GET  /flyers      galería de flyers renderizados con src/Flyer.js a partir del historial semilla
@@ -20,8 +21,12 @@ const AR = (iso, h, mi = 0) => Date.parse(iso + 'T00:00:00Z') + (h + 3) * 3600e3
 // El reloj avanza en tiempo real desde la hora fijada con POST /now (así se puede probar el sorteo a la hora exacta).
 let off = 0; B._setNow(() => new Date(Date.now() + off));
 
+const GI = args.indexOf('--group'), GROUP = GI >= 0 ? args[GI + 1] : null;
+if (GROUP) B._setGroup(require('../web/config.json')[GROUP].group);
 function reset() {
-  const store = B._memStore(); B._setStore(store); seed();
+  const store = B._memStore(); B._setStore(store);
+  if (GROUP) { store.set('players', []); store.set('cfg', { adminPins: [B._group().adminPin] }); store.set('logo', fs.readFileSync(path.join(ROOT, 'assets/logo_b64.txt'), 'utf8').trim()); store.set('init', 1); off = AR('2026-12-07', 13) - Date.now(); return; }
+  seed();
   store.set('cfg', { adminPins: ['1234'] });
   const PH = require('../assets/photos_small.json'); Object.keys(PH).forEach((n) => store.set('photo:' + n, PH[n]));
   store.set('logo', fs.readFileSync(path.join(ROOT, 'assets/logo_b64.txt'), 'utf8').trim());
@@ -32,7 +37,7 @@ reset();
 
 const MOCK = "<script>window.__MOCK_API=function(req){return fetch('/api',{method:'POST',body:JSON.stringify(req)}).then(function(r){return r.json()})};</script>";
 function page() {
-  const file = DEV ? path.join(ROOT, 'out/dev/Index.html') : path.join(ROOT, 'apps-script/Index.html');
+  const file = GROUP ? path.join(ROOT, 'out', GROUP, 'Index.html') : DEV ? path.join(ROOT, 'out/dev/Index.html') : path.join(ROOT, 'apps-script/Index.html');
   return fs.readFileSync(file, 'utf8').replace('<head>', '<head>' + MOCK);
 }
 function flyers() {

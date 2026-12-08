@@ -18,6 +18,18 @@
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
       "runtimeArgs": ["tools/serve.js", "out/web/dev2", "8781"],
       "port": 8781
+    },
+    {
+      "name": "e2e-chicas",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["test/e2e_server.js", "--group", "chicas", "--port", "8766"],
+      "port": 8766
+    },
+    {
+      "name": "web-chicas",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["tools/serve.js", "out/web/chicas", "8782"],
+      "port": 8782
     }
   ]
 }

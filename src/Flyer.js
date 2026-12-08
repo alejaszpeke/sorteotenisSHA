@@ -10,6 +10,7 @@
   var FD = "'Big Shoulders Display','Big Shoulders','Oswald','Arial Narrow',sans-serif";
   var FI = "'Instrument Sans','Helvetica Neue',Arial,sans-serif";
   var INVITADO = 'Invitado a conseguir';
+  var FEM = false;   // grupos en femenino: se muestra 'Invitada a conseguir' (el dato guardado no cambia)
 
   function rgba(hex, a) {
     var n = parseInt(hex.slice(1), 16);
@@ -84,7 +85,7 @@
     c.restore();
   }
   function nameLines(c, n, maxw, size) {
-    if (n === INVITADO) return { lines: ['Invitado', 'a conseguir'], size: size };
+    if (n === INVITADO) return { lines: [FEM ? 'Invitada' : 'Invitado', 'a conseguir'], size: size };
     for (;;) {
       var f = font(700, size, FI);
       if (tw(c, n, f) <= maxw) return { lines: [n], size: size };
@@ -121,7 +122,7 @@
 
   /** result: { label, theme, matches:[{type,a,b,reserva}], descansa:[] } */
   function render(canvas, result, opts) {
-    opts = opts || {};
+    opts = opts || {}; FEM = !!opts.fem;
     canvas.width = W; canvas.height = H;
     var c = canvas.getContext('2d'), th = THEMES[result.theme] || THEMES.clay;
     background(c, th); frame.logo = opts.logo || null; frame(c, result.label.toUpperCase());

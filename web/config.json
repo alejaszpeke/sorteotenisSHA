@@ -13,5 +13,23 @@
     "apiUrl": "https://script.google.com/macros/s/AKfycbyodCX8Yx0_I_nQjKBFxlNJqQdgQoua8lI9oOZLsg4iqUWPdXo-VqGRVh0lCw4RUaHT/exec",
     "name": "Grupo Tenis SHA (DEV2)",
     "shortName": "SHA DEV2"
+  },
+  "chicas": {
+    "apiUrl": "https://script.google.com/macros/s/AKfycbz3SXQDCh5IzH5IgzX385d96D4zwKNX-x-h0XKi2zD_u00_iSzXCU8H6od1qxEATK5Yjw/exec",
+    "name": "Chicas de tenis",
+    "shortName": "Chicas Tenis",
+    "theme": "pink",
+    "group": {
+      "id": "chicas",
+      "name": "Chicas de tenis",
+      "title": "CHICAS DE TENIS",
+      "fem": true,
+      "approval": true,
+      "theme": "pink",
+      "adminPin": "2027",
+      "engine": {
+        "noBooking": []
+      }
+    }
   }
 }
